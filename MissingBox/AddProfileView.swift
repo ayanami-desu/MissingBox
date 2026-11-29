@@ -163,7 +163,7 @@ struct AddProfileButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Add Profile…") {
+        Button("Add Profile") {
             openWindow(id: AddProfileView.windowID)
             NSApplication.shared.activate()
         }

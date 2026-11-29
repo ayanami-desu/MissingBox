@@ -152,7 +152,7 @@ struct WiFiAutoSwitchButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Switch by Wi-Fi…") {
+        Button("Switch by Wi-Fi") {
             openWindow(id: WiFiAutoSwitchView.windowID)
             NSApplication.shared.activate()
         }

@@ -60,7 +60,7 @@ struct CoreLogButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Open Log…") {
+        Button("Open Log") {
             openWindow(id: CoreLogView.windowID)
             NSApplication.shared.activate()
         }

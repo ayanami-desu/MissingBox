@@ -266,7 +266,8 @@ nonisolated struct SingBoxConfig {
     }
 
     /// 关闭 IPv6 时剥离 TUN 的 IPv6 地址（防止 auto_route 注入全网 IPv6 路由），
-    /// 并强制 DNS 与出站域名解析仅使用 IPv4；开启时保持配置原有双栈设置
+    /// 设 dns.strategy 为 ipv4_only，以 predefined 空响应拦截 AAAA 查询，
+    /// 并覆写已显式声明的 strategy；开启时保持配置原有双栈设置
     private func applyIPv6(to root: inout [String: Any]) {
         guard !isIPv6Enabled else { return }
 
@@ -306,11 +307,7 @@ nonisolated struct SingBoxConfig {
             for index in rules.indices where rules[index]["strategy"] != nil {
                 rules[index]["strategy"] = "ipv4_only"
             }
-            let rejectAAAA: [String: Any] = [
-                "query_type": "AAAA",
-                "action": "reject",
-            ]
-            rules.insert(rejectAAAA, at: 0)
+            applyPredefinedAAAA(to: &rules)
             dns["rules"] = rules
             root["dns"] = dns
         }
@@ -343,11 +340,71 @@ nonisolated struct SingBoxConfig {
         }
     }
 
-    private func forceIPv4DomainResolver(_ value: Any) -> Any {
-        if let server = value as? String {
-            return ["server": server, "strategy": "ipv4_only"]
+    /// 确保 AAAA 查询优先命中 `{"query_type": "AAAA", "action": "predefined"}`（默认返回 NOERROR 空响应）；
+    /// 若已有无条件 AAAA 规则且前方没有可能匹配 AAAA 的规则，则就地对齐并去重，否则前置插入
+    private func applyPredefinedAAAA(to rules: inout [[String: Any]]) {
+        let predefinedAAAA: [String: Any] = [
+            "query_type": "AAAA",
+            "action": "predefined",
+        ]
+
+        if let existingIndex = rules.firstIndex(where: isUnconditionalAAAARule),
+           rules[..<existingIndex].allSatisfy(excludesAAAAQuery) {
+            rules[existingIndex] = predefinedAAAA
+            var index = rules.index(after: existingIndex)
+            while index < rules.endIndex {
+                if isUnconditionalAAAARule(rules[index]) {
+                    rules.remove(at: index)
+                } else {
+                    index = rules.index(after: index)
+                }
+            }
+            return
         }
-        if var object = value as? [String: Any] {
+
+        rules.removeAll(where: isUnconditionalAAAARule)
+        rules.insert(predefinedAAAA, at: 0)
+    }
+
+    private func isUnconditionalAAAARule(_ rule: [String: Any]) -> Bool {
+        let actionFields: Set<String> = [
+            "query_type", "action", "server", "strategy",
+            "disable_cache", "rewrite_ttl", "client_subnet",
+            "method", "no_drop", "rcode", "answer", "ns", "extra",
+        ]
+        guard Set(rule.keys).isSubset(of: actionFields) else { return false }
+        guard let types = queryTypes(from: rule["query_type"]), types.count == 1 else { return false }
+        return types[0] == "AAAA"
+    }
+
+    /// 规则显式限定了非 AAAA 的 query_type（且未取反）时，不可能拦截 AAAA 查询
+    private func excludesAAAAQuery(_ rule: [String: Any]) -> Bool {
+        if (rule["invert"] as? Bool) == true { return false }
+        guard let types = queryTypes(from: rule["query_type"]), !types.isEmpty else { return false }
+        return !types.contains("AAAA")
+    }
+
+    private func queryTypes(from value: Any?) -> [String]? {
+        func normalize(_ item: Any) -> String? {
+            if let text = item as? String {
+                return text == "28" ? "AAAA" : text.uppercased()
+            }
+            if let number = item as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                return number.intValue == 28 ? "AAAA" : String(number.intValue)
+            }
+            return nil
+        }
+
+        if let array = value as? [Any] {
+            let normalized = array.compactMap(normalize)
+            return normalized.count == array.count ? normalized : nil
+        }
+        return value.flatMap(normalize).map { [$0] }
+    }
+
+    /// 仅覆写已显式声明的 strategy；未声明或使用字符串简写时，sing-box 会继承 dns.strategy（ipv4_only）
+    private func forceIPv4DomainResolver(_ value: Any) -> Any {
+        if var object = value as? [String: Any], object["strategy"] != nil {
             object["strategy"] = "ipv4_only"
             return object
         }

@@ -61,16 +61,6 @@
         }
       }
     },
-    "Add Profile…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增配置…"
-          }
-        }
-      }
-    },
     "Add Rule" : {
       "localizations" : {
         "zh-Hans" : {
@@ -451,16 +441,6 @@
         }
       }
     },
-    "Edit Profile…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑配置…"
-          }
-        }
-      }
-    },
     "Every %lld hours" : {
       "localizations" : {
         "zh-Hans" : {
@@ -673,16 +653,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全局覆写"
-          }
-        }
-      }
-    },
-    "Global Override…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全局覆写…"
           }
         }
       }
@@ -967,12 +937,12 @@
         }
       }
     },
-    "Open Log…" : {
+    "Open Log" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开日志…"
+            "value" : "打开日志"
           }
         }
       }
@@ -1067,12 +1037,12 @@
         }
       }
     },
-    "Profile Info…" : {
+    "Profile Override" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "配置信息…"
+            "value" : "配置覆写"
           }
         }
       }
@@ -1083,16 +1053,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配置覆写 - %@"
-          }
-        }
-      }
-    },
-    "Profile Override…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置覆写…"
           }
         }
       }
@@ -1343,16 +1303,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 Wi-Fi 切换"
-          }
-        }
-      }
-    },
-    "Switch by Wi-Fi…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按 Wi-Fi 切换…"
           }
         }
       }
@@ -1787,22 +1737,22 @@
         }
       }
     },
-    "View Profile…" : {
+    "View Profile" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看配置…"
+            "value" : "查看配置"
           }
         }
       }
     },
-    "View Runtime Config…" : {
+    "View Runtime Config" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看运行时配置…"
+            "value" : "查看运行时配置"
           }
         }
       }

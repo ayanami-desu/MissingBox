@@ -226,7 +226,7 @@ struct MenuLevelView: View {
             }
 
             MenuActionRow(
-                title: "Open Log…",
+                title: "Open Log",
                 systemImage: "terminal",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -371,7 +371,7 @@ struct MenuLevelView: View {
             MenuDivider()
 
             MenuActionRow(
-                title: "Add Profile…",
+                title: "Add Profile",
                 systemImage: "plus",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -379,7 +379,7 @@ struct MenuLevelView: View {
             }
 
             MenuActionRow(
-                title: currentProfile?.subscription == nil ? "Edit Profile…" : "View Profile…",
+                title: currentProfile?.subscription == nil ? "Edit Profile" : "View Profile",
                 systemImage: currentProfile?.subscription == nil ? "pencil" : "eye",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -389,7 +389,7 @@ struct MenuLevelView: View {
             .disabled(currentProfile == nil)
 
             MenuActionRow(
-                title: "Profile Info…",
+                title: "Profile Info",
                 systemImage: "info.circle",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -425,7 +425,7 @@ struct MenuLevelView: View {
             }
 
             MenuActionRow(
-                title: "Profile Override…",
+                title: "Profile Override",
                 systemImage: "slider.horizontal.3",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -438,7 +438,7 @@ struct MenuLevelView: View {
             .disabled(currentProfile == nil)
 
             MenuActionRow(
-                title: "Global Override…",
+                title: "Global Override",
                 systemImage: "gearshape.2",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -449,7 +449,7 @@ struct MenuLevelView: View {
             }
 
             MenuActionRow(
-                title: "View Runtime Config…",
+                title: "View Runtime Config",
                 systemImage: "doc.plaintext",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
@@ -458,7 +458,7 @@ struct MenuLevelView: View {
             .disabled(core.runtimeConfig == nil)
 
             MenuActionRow(
-                title: "Switch by Wi-Fi…",
+                title: "Switch by Wi-Fi",
                 systemImage: "wifi",
                 trailingText: wiFiAutoSwitch.isEnabled ? String(localized: "On") : nil,
                 trailingColor: wiFiAutoSwitch.isEnabled ? .accentColor : .secondary,

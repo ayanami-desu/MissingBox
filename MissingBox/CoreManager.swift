@@ -172,7 +172,13 @@ final class CoreManager {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.process?.terminate()
+                if let process = self?.process {
+                    // 先移除引用并清空回调，避免把应用退出时的主动停止误报为内核异常退出
+                    self?.process = nil
+                    self?.status = .stopped
+                    process.terminationHandler = nil
+                    process.terminate()
+                }
                 // 异步恢复可能来不及执行，退出前同步完成
                 SystemProxy.restoreIfNeeded()
                 SystemDNS.restoreIfNeeded()
