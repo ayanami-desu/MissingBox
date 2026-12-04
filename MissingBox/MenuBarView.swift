@@ -136,12 +136,14 @@ struct MenuLevelView: View {
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             )
 
-            MenuToggleRow(
-                title: "System Proxy",
-                systemImage: "globe",
-                isOn: Binding(get: { core.isSystemProxyEnabled }, set: { core.setSystemProxyEnabled($0) }),
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            )
+            if core.activeCore.supportsSystemProxy {
+                MenuToggleRow(
+                    title: "System Proxy",
+                    systemImage: "globe",
+                    isOn: Binding(get: { core.isSystemProxyEnabled }, set: { core.setSystemProxyEnabled($0) }),
+                    onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
+                )
+            }
 
             MenuToggleRow(
                 title: "Take Over System DNS",

@@ -89,10 +89,9 @@ nonisolated struct CoreController {
         try await send("POST", "/upgrade/ui", timeout: 120)
     }
 
-    /// 下载并解压 sing-box-dashboard 到内核工作目录中的面板目录，无需重启内核；
-    /// 优先通过运行中的本地代理下载，失败时回退直连
+    /// 下载并解压 sing-box-dashboard 到内核工作目录中的面板目录，无需重启内核
     @concurrent
-    func downloadSingBoxDashboard(from urlString: String, to destination: URL, proxyPorts: ProxyPorts?) async throws {
+    func downloadSingBoxDashboard(from urlString: String, to destination: URL) async throws {
         let url: URL
         do {
             url = try SubscriptionURLValidator.validate(urlString)
@@ -102,7 +101,7 @@ nonisolated struct CoreController {
 
         var request = URLRequest(url: url, timeoutInterval: 120)
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let zipData = try await Self.fetchData(for: request, proxyPorts: proxyPorts)
+        let zipData = try await Self.downloadData(for: request, using: .shared)
         try Self.extractArchive(zipData, to: destination)
     }
 

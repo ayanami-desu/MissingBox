@@ -70,7 +70,7 @@ nonisolated enum SingBoxJSON {
 }
 
 /// sing-box v1.15 配置渲染：合并配置覆写与全局覆写后，注入 Clash API（供菜单栏控制）、
-/// 原生 API 服务（托管官方 sing-box-dashboard）、TUN 入站及 IPv6 策略，并提取本地代理端口
+/// 原生 API 服务（托管官方 sing-box-dashboard）、TUN 入站及 IPv6 策略
 nonisolated struct SingBoxConfig {
     static let defaultDashboardURL = "https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/gh-pages.zip"
     private static let apiServiceTag = "clashlite-api"
@@ -102,12 +102,10 @@ nonisolated struct SingBoxConfig {
         applyTun(to: &root)
         applyIPv6(to: &root)
 
-        let ports = extractProxyPorts(from: root)
         let payload = try SingBoxJSON.serialize(root)
         return CoreConfig.Rendered(
             payload: payload,
             uiName: nil,
-            proxyPorts: ports,
             dashboardDownloadURL: dashboardDownloadURL
         )
     }
@@ -414,38 +412,6 @@ nonisolated struct SingBoxConfig {
             return object
         }
         return value
-    }
-
-    /// sing-box 的 GET /configs 不返回真实监听端口，直接从最终配置的 inbounds 提取供系统代理使用
-    private func extractProxyPorts(from root: [String: Any]) -> ProxyPorts? {
-        guard let inbounds = root["inbounds"] as? [[String: Any]] else { return nil }
-
-        var mixedPort: Int?
-        var httpPort: Int?
-        var socksPort: Int?
-
-        for inbound in inbounds {
-            guard let type = inbound["type"] as? String,
-                  let port = (inbound["listen_port"] as? NSNumber)?.intValue,
-                  port > 0
-            else { continue }
-
-            switch type {
-            case "mixed" where mixedPort == nil:
-                mixedPort = port
-            case "http" where httpPort == nil:
-                httpPort = port
-            case "socks" where socksPort == nil:
-                socksPort = port
-            default:
-                break
-            }
-        }
-
-        let http = mixedPort ?? httpPort
-        let socks = mixedPort ?? socksPort
-        guard http != nil || socks != nil else { return nil }
-        return ProxyPorts(http: http, socks: socks)
     }
 
     /// 若路由或 DNS 规则中已用大小写形式声明了 clash_mode（如 "Rule"/"Global"/"Direct"），

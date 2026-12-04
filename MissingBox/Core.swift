@@ -113,6 +113,11 @@ nonisolated enum CoreType: String, CaseIterable, Identifiable, Codable {
         self == .mihomo
     }
 
+    /// 是否支持系统代理（sing-box 仅走 TUN，不提供系统代理）
+    var supportsSystemProxy: Bool {
+        self == .mihomo
+    }
+
     /// 系统 DNS 变化后是否需要重载以清除内核缓存
     var needsDNSChangeReload: Bool {
         self == .mihomo

@@ -39,8 +39,6 @@ nonisolated struct CoreConfig {
         var payload: String
         /// mihomo 面板所在的子目录（external-ui-name）
         var uiName: String?
-        /// sing-box 渲染时直接从 inbounds 提取的代理端口；mihomo 从 GET /configs 读取
-        var proxyPorts: ProxyPorts?
         /// sing-box 官方面板下载地址
         var dashboardDownloadURL: String?
         /// 内核自行配置系统 DNS（tun.dns-mode 非 disabled）

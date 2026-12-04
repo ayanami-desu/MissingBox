@@ -189,8 +189,8 @@ final class CoreManager {
             self?.systemDNSDidChange()
         }
 
-        // 上次异常退出可能遗留了未恢复的系统代理
-        if !isSystemProxyEnabled, SystemProxy.hasBackup {
+        // 上次异常退出或旧版本在不支持系统代理的内核下启用过系统代理，可能遗留未恢复的设置
+        if (!activeCore.supportsSystemProxy || !isSystemProxyEnabled), SystemProxy.hasBackup {
             enqueue { await self.restoreSystemProxy() }
         }
 
@@ -257,9 +257,9 @@ final class CoreManager {
         scheduleApply()
     }
 
-    /// 打开时把系统代理指向内核端口，关闭时恢复原有设置；内核未运行时等启动后再应用
+    /// 打开时把系统代理指向内核端口，关闭时恢复原有设置；内核未运行时等启动后再应用（仅 mihomo 支持）
     func setSystemProxyEnabled(_ enabled: Bool) {
-        guard enabled != isSystemProxyEnabled else { return }
+        guard activeCore.supportsSystemProxy, enabled != isSystemProxyEnabled else { return }
         isSystemProxyEnabled = enabled
         enqueue {
             if enabled {
@@ -442,7 +442,6 @@ final class CoreManager {
         let targetCore = activeCore
         let downloadURL = dashboardDownloadURL ?? SingBoxConfig.defaultDashboardURL
         let destination = targetCore.homeURL.appending(path: controller.uiPath, directoryHint: .isDirectory)
-        let ports = proxyPorts
 
         Task {
             defer { isUpdatingPanel = false }
@@ -451,7 +450,7 @@ final class CoreManager {
                 case .mihomo:
                     try await controller.upgradeUI()
                 case .singBox:
-                    try await controller.downloadSingBoxDashboard(from: downloadURL, to: destination, proxyPorts: ports)
+                    try await controller.downloadSingBoxDashboard(from: downloadURL, to: destination)
                 }
                 completion()
             } catch {
@@ -604,14 +603,14 @@ final class CoreManager {
 
     /// 读取内核端口，开启系统代理时指向内核
     private func syncProxySettings() async {
-        guard status == .running else { return }
+        guard activeCore.supportsSystemProxy, status == .running else { return }
         await syncConfigs()
         await applySystemProxy()
     }
 
     /// 端口变化时才重写系统代理，避免定时同步反复修改系统设置；无可用代理端口时恢复并关闭开关
     private func applySystemProxy(notifyOnFailure: Bool = true) async {
-        guard isSystemProxyEnabled, status == .running else { return }
+        guard activeCore.supportsSystemProxy, isSystemProxyEnabled, status == .running else { return }
         guard let ports = proxyPorts, ports.http != nil || ports.socks != nil else {
             NSLog("设置系统代理失败：未配置可用代理端口")
             await restoreSystemProxy()
@@ -701,9 +700,6 @@ final class CoreManager {
             try await controller.reloadConfigs(payload: rendered.payload)
             uiName = rendered.uiName
             dashboardDownloadURL = rendered.dashboardDownloadURL
-            if let ports = rendered.proxyPorts {
-                proxyPorts = ports
-            }
             runtimeConfig = rendered.payload
             kernelResolvesDNS = rendered.kernelResolvesDNS
             await refreshProxies()
@@ -761,7 +757,7 @@ final class CoreManager {
             let process = try launch(payload: rendered.payload, coreType: targetCore)
             uiName = rendered.uiName
             dashboardDownloadURL = rendered.dashboardDownloadURL
-            proxyPorts = rendered.proxyPorts
+            proxyPorts = nil
             self.process = process
 
             let version = try await waitUntilReady(process, coreType: targetCore)
