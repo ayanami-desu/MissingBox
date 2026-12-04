@@ -31,6 +31,16 @@
         }
       }
     },
+    "Active": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前使用"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "zh-Hans": {
@@ -191,16 +201,6 @@
         }
       }
     },
-    "Core": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内核"
-          }
-        }
-      }
-    },
     "Core API request failed (HTTP %lld)": {
       "localizations": {
         "zh-Hans": {
@@ -271,16 +271,6 @@
         }
       }
     },
-    "Core Version": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内核版本"
-          }
-        }
-      }
-    },
     "Core not found. Place %@ in the core folder.": {
       "localizations": {
         "zh-Hans": {
@@ -301,12 +291,12 @@
         }
       }
     },
-    "Dashboard & Log": {
+    "Dashboard": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "面板与日志"
+            "value": "面板"
           }
         }
       }
@@ -327,6 +317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "面板已更新"
+          }
+        }
+      }
+    },
+    "Delete Profile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除配置"
           }
         }
       }
@@ -361,6 +361,16 @@
         }
       }
     },
+    "Downloaded core failed verification": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载的内核校验失败"
+          }
+        }
+      }
+    },
     "Downloading Dashboard…": {
       "localizations": {
         "zh-Hans": {
@@ -381,32 +391,12 @@
         }
       }
     },
-    "Downloaded core failed verification": {
+    "Edit Config": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下载的内核校验失败"
-          }
-        }
-      }
-    },
-    "Edit Profile": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑配置"
-          }
-        }
-      }
-    },
-    "Edit Profile - %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑配置 - %@"
+            "value": "编辑内容"
           }
         }
       }
@@ -637,6 +627,16 @@
         }
       }
     },
+    "Info": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "信息"
+          }
+        }
+      }
+    },
     "Invalid JSON: %@": {
       "localizations": {
         "zh-Hans": {
@@ -687,36 +687,6 @@
         }
       }
     },
-    "Keep Mode": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保持模式"
-          }
-        }
-      }
-    },
-    "Keep Profile": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保持配置"
-          }
-        }
-      }
-    },
-    "Keep TUN": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保持网卡代理"
-          }
-        }
-      }
-    },
     "Last Updated": {
       "localizations": {
         "zh-Hans": {
@@ -747,12 +717,22 @@
         }
       }
     },
-    "Location Services permission is required to read the Wi-Fi name": {
+    "Log": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要定位服务权限才能读取 Wi-Fi 名称"
+            "value": "日志"
+          }
+        }
+      }
+    },
+    "Manage Profiles…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理配置…"
           }
         }
       }
@@ -797,6 +777,26 @@
         }
       }
     },
+    "No Profile Selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择配置"
+          }
+        }
+      }
+    },
+    "No Profiles": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无配置"
+          }
+        }
+      }
+    },
     "No active network service": {
       "localizations": {
         "zh-Hans": {
@@ -837,22 +837,22 @@
         }
       }
     },
-    "Not Connected": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未连接"
-          }
-        }
-      }
-    },
     "Not Installed": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "未安装"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
           }
         }
       }
@@ -887,62 +887,12 @@
         }
       }
     },
-    "Open Dashboard": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开面板"
-          }
-        }
-      }
-    },
-    "Open Log": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开日志"
-          }
-        }
-      }
-    },
     "Open Profiles Folder": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "打开配置目录"
-          }
-        }
-      }
-    },
-    "Open System Settings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开系统设置"
-          }
-        }
-      }
-    },
-    "Other Networks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他网络"
-          }
-        }
-      }
-    },
-    "Other Networks applies when no rule matches, including when not connected to Wi-Fi. “Keep” leaves the setting unchanged.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有匹配的规则时（包括未连接 Wi-Fi）应用“其他网络”的设置。“保持”表示不修改该项。"
           }
         }
       }
@@ -977,46 +927,6 @@
         }
       }
     },
-    "Profile Info": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配置信息"
-          }
-        }
-      }
-    },
-    "Profile Info - %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配置信息 - %@"
-          }
-        }
-      }
-    },
-    "Profile Override": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配置覆写"
-          }
-        }
-      }
-    },
-    "Profile Override - %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配置覆写 - %@"
-          }
-        }
-      }
-    },
     "Profile Updated": {
       "localizations": {
         "zh-Hans": {
@@ -1047,12 +957,12 @@
         }
       }
     },
-    "Proxy": {
+    "Profiles": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理"
+            "value": "配置管理"
           }
         }
       }
@@ -1107,16 +1017,6 @@
         }
       }
     },
-    "Remove Rule": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除规则"
-          }
-        }
-      }
-    },
     "Required, also used as the file name": {
       "localizations": {
         "zh-Hans": {
@@ -1147,17 +1047,17 @@
         }
       }
     },
-    "Rule": {
+    "Revert": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "规则"
+            "value": "还原"
           }
         }
       }
     },
-    "Rules": {
+    "Rule": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -1193,6 +1093,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存"
+          }
+        }
+      }
+    },
+    "Section": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面"
+          }
+        }
+      }
+    },
+    "Select a profile from the sidebar, or add a new subscription or local config.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请从侧边栏选择一个配置，或新增订阅/本地配置。"
           }
         }
       }
@@ -1427,6 +1357,16 @@
         }
       }
     },
+    "Unable to Delete Profile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法删除配置"
+          }
+        }
+      }
+    },
     "Unable to Open Profile": {
       "localizations": {
         "zh-Hans": {
@@ -1577,6 +1517,16 @@
         }
       }
     },
+    "Update": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
+        }
+      }
+    },
     "Update Core": {
       "localizations": {
         "zh-Hans": {
@@ -1627,6 +1577,16 @@
         }
       }
     },
+    "Use Profile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用配置"
+          }
+        }
+      }
+    },
     "Validating…": {
       "localizations": {
         "zh-Hans": {
@@ -1647,32 +1607,12 @@
         }
       }
     },
-    "View Profile - %@": {
+    "View Config": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看配置 - %@"
-          }
-        }
-      }
-    },
-    "View Profile": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看配置"
-          }
-        }
-      }
-    },
-    "View Runtime Config": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看运行时配置"
+            "value": "查看内容"
           }
         }
       }

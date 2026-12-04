@@ -19,14 +19,6 @@ struct MenuLevelView: View {
     var launchAtLogin: LaunchAtLogin
     var coordinator: MenuCoordinator
 
-    /// 自动更新间隔选项（小时），nil 表示关闭
-    private static let autoUpdateIntervals: [Int?] = [nil, 6, 12, 24, 72]
-
-    /// 已删除的配置不可编辑或查看详情
-    private var currentProfile: Profile? {
-        profileStore.selected.flatMap { $0.isDeleted ? nil : $0 }
-    }
-
     private var activeCoreIcon: Image {
         core.activeCore == .mihomo
             ? Image(core.isTunEnabled ? .menuBarIconTun : .menuBarIcon)
@@ -42,16 +34,16 @@ struct MenuLevelView: View {
         }
     }
 
+    private var statusSubtitle: String {
+        if let profile = profileStore.selected {
+            return "\(core.status.title) · \(profile.displayName)"
+        }
+        return core.status.title
+    }
+
     private var proxyGroupsSummary: String? {
         guard !core.proxyGroups.isEmpty else { return nil }
         return core.proxyGroups.first?.now ?? "\(core.proxyGroups.count)"
-    }
-
-    private var activeCoreSummary: String {
-        if let version = coreVersion.version(for: core.activeCore) {
-            return "\(core.activeCore.displayName) \(version)"
-        }
-        return core.activeCore.displayName
     }
 
     private var appVersion: String {
@@ -63,10 +55,9 @@ struct MenuLevelView: View {
         case nil: 276
         case .proxyGroups: 248
         case .proxyGroup: 260
-        case .profiles: 256
-        case .autoUpdate: 176
+        case .profiles: 248
         case .core: 252
-        case .settings: 232
+        case .settings: 252
         }
     }
 
@@ -81,8 +72,6 @@ struct MenuLevelView: View {
                 proxyGroupMenu(named: groupName)
             case .profiles:
                 profilesMenu
-            case .autoUpdate(let profileName):
-                autoUpdateMenu(for: profileName)
             case .core:
                 coreMenu
             case .settings:
@@ -109,13 +98,15 @@ struct MenuLevelView: View {
         @Bindable var core = core
 
         return VStack(alignment: .leading, spacing: 2) {
-            statusHeader
-                .onHover { if $0 { coordinator.hoverPlainRow(atLevel: level) } }
+            MenuHeaderSubmenuRow(
+                isActive: coordinator.isRouteActive(.core, atParentLevel: level),
+                onHoverOpen: { coordinator.hoverSubmenu(.core, fromLevel: level, rowScreenRect: $0) },
+                onClickOpen: { coordinator.openSubmenu(.core, fromLevel: level, rowScreenRect: $0) }
+            ) {
+                statusHeader
+            }
 
             MenuDivider()
-
-            // 代理
-            MenuSectionHeader("Proxy")
 
             Picker("Mode", selection: $core.mode) {
                 ForEach(ProxyMode.allCases) { mode in
@@ -144,21 +135,6 @@ struct MenuLevelView: View {
                 )
             }
 
-            MenuToggleRow(
-                title: "Take Over System DNS",
-                systemImage: "server.rack",
-                isOn: Binding(get: { core.isSystemDNSEnabled }, set: { core.setSystemDNSEnabled($0) }),
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            )
-            .disabled(core.status != .running || core.kernelResolvesDNS)
-
-            MenuToggleRow(
-                title: "IPv6",
-                systemImage: "network",
-                isOn: Binding(get: { core.isIPv6Enabled }, set: { core.setIPv6Enabled($0) }),
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            )
-
             MenuSubmenuRow(
                 title: "Proxy Groups",
                 systemImage: "point.3.connected.trianglepath.dotted",
@@ -169,18 +145,8 @@ struct MenuLevelView: View {
             )
             .disabled(core.proxyGroups.isEmpty)
 
-            MenuActionRow(
-                title: "Close All Connections",
-                systemImage: "xmark.circle",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                core.closeAllConnections()
-            }
-            .disabled(core.status != .running)
-
             MenuDivider()
 
-            // 配置与内核
             MenuSubmenuRow(
                 title: "Profile",
                 systemImage: "doc.text",
@@ -190,53 +156,47 @@ struct MenuLevelView: View {
                 onClickOpen: { coordinator.openSubmenu(.profiles, fromLevel: level, rowScreenRect: $0) }
             )
 
-            MenuSubmenuRow(
-                title: "Core",
-                systemImage: "cpu",
-                value: activeCoreSummary,
-                isActive: coordinator.isRouteActive(.core, atParentLevel: level),
-                onHoverOpen: { coordinator.hoverSubmenu(.core, fromLevel: level, rowScreenRect: $0) },
-                onClickOpen: { coordinator.openSubmenu(.core, fromLevel: level, rowScreenRect: $0) }
-            )
-
             MenuDivider()
-
-            // 面板与日志
-            MenuSectionHeader("Dashboard & Log")
 
             HStack(spacing: 4) {
+                HStack(spacing: 4) {
+                    MenuActionRow(
+                        title: "Dashboard",
+                        systemImage: "arrow.up.forward.app",
+                        onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
+                    ) {
+                        core.openPanel()
+                        coordinator.closeAll()
+                    }
+                    .disabled(core.status != .running || core.isUpdatingPanel)
+
+                    if core.activeCore == .singBox {
+                        MenuIconButton(
+                            systemImage: "key.horizontal",
+                            help: "Copy Dashboard Secret"
+                        ) {
+                            core.copyDashboardSecret()
+                        }
+                        .onHover { if $0 { coordinator.hoverPlainRow(atLevel: level) } }
+                    }
+                }
+                .frame(minWidth: 0, maxWidth: .infinity)
+
+                Divider()
+                    .frame(height: 16)
+
                 MenuActionRow(
-                    title: "Open Dashboard",
-                    systemImage: "arrow.up.forward.app",
+                    title: "Log",
+                    systemImage: "terminal",
                     onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
                 ) {
-                    core.openPanel()
-                    coordinator.closeAll()
+                    coordinator.openAppWindow(id: CoreLogView.windowID)
                 }
-                .disabled(core.status != .running || core.isUpdatingPanel)
-
-                if core.activeCore == .singBox {
-                    MenuIconButton(
-                        systemImage: "key.horizontal",
-                        help: "Copy Dashboard Secret"
-                    ) {
-                        core.copyDashboardSecret()
-                    }
-                    .onHover { if $0 { coordinator.hoverPlainRow(atLevel: level) } }
-                }
-            }
-
-            MenuActionRow(
-                title: "Open Log",
-                systemImage: "terminal",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                coordinator.openAppWindow(id: CoreLogView.windowID)
+                .frame(minWidth: 0, maxWidth: .infinity)
             }
 
             MenuDivider()
 
-            // 更多
             MenuSubmenuRow(
                 title: "More",
                 systemImage: "gearshape",
@@ -261,25 +221,33 @@ struct MenuLevelView: View {
                 )
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: core.activeCore.displayName)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(verbatim: core.activeCore.displayName)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+
+                    if let version = coreVersion.version(for: core.activeCore) {
+                        Text(verbatim: version)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
 
                 HStack(spacing: 5) {
                     Circle()
                         .fill(statusColor)
                         .frame(width: 6, height: 6)
 
-                    Text(verbatim: core.status.title)
+                    Text(verbatim: statusSubtitle)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
             }
-
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6)
         .padding(.vertical, 4)
     }
 
@@ -354,17 +322,9 @@ struct MenuLevelView: View {
             if profileStore.profiles.isEmpty {
                 emptyRow("None")
             } else {
-                boundedList(itemCount: profileStore.profiles.count, maxHeight: 196) {
+                boundedList(itemCount: profileStore.profiles.count, maxHeight: 280) {
                     ForEach(profileStore.profiles) { profile in
-                        MenuSelectionRow(
-                            verbatimTitle: profile.displayName,
-                            isSelected: profileStore.selectedName == profile.name,
-                            isDimmedTitle: profile.isDeleted,
-                            onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-                        ) {
-                            profileStore.selectedName = profile.name
-                            coordinator.closeLevel(level)
-                        }
+                        profileRow(profile)
                     }
                 }
             }
@@ -372,129 +332,45 @@ struct MenuLevelView: View {
             MenuDivider()
 
             MenuActionRow(
-                title: "Add Profile",
-                systemImage: "plus",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                coordinator.openAppWindow(id: AddProfileView.windowID)
-            }
-
-            MenuActionRow(
-                title: currentProfile?.subscription == nil ? "Edit Profile" : "View Profile",
-                systemImage: currentProfile?.subscription == nil ? "pencil" : "eye",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                guard let current = currentProfile else { return }
-                coordinator.openAppWindow(id: ProfileEditorView.windowID, value: ProfileWindowTarget(coreType: core.activeCore, name: current.name))
-            }
-            .disabled(currentProfile == nil)
-
-            MenuActionRow(
-                title: "Profile Info",
-                systemImage: "info.circle",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                guard let current = currentProfile else { return }
-                coordinator.openAppWindow(id: ProfileInfoView.windowID, value: ProfileWindowTarget(coreType: core.activeCore, name: current.name))
-            }
-            .disabled(currentProfile == nil)
-
-            if let current = currentProfile, let subscription = current.subscription {
-                let isUpdating = profileStore.updatingNames.contains(current.name)
-                let autoUpdateRoute = MenuRoute.autoUpdate(current.name)
-
-                MenuActionRow(
-                    title: isUpdating ? "Updating Profile…" : "Update Profile",
-                    systemImage: "arrow.triangle.2.circlepath",
-                    trailingText: subscription.updatedAt.formatted(date: .numeric, time: .shortened),
-                    isLoading: isUpdating,
-                    onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-                ) {
-                    let store = profileStore
-                    Task { await Self.updateProfile(current, in: store) }
-                }
-                .disabled(isUpdating)
-
-                MenuSubmenuRow(
-                    title: "Auto Update",
-                    systemImage: "clock.arrow.2.circlepath",
-                    value: Self.intervalTitle(of: subscription.interval),
-                    isActive: coordinator.isRouteActive(autoUpdateRoute, atParentLevel: level),
-                    onHoverOpen: { coordinator.hoverSubmenu(autoUpdateRoute, fromLevel: level, rowScreenRect: $0) },
-                    onClickOpen: { coordinator.openSubmenu(autoUpdateRoute, fromLevel: level, rowScreenRect: $0) }
-                )
-            }
-
-            MenuActionRow(
-                title: "Profile Override",
+                title: "Manage Profiles…",
                 systemImage: "slider.horizontal.3",
                 onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
-                guard let current = currentProfile else { return }
-                coordinator.openAppWindow(
-                    id: ConfigOverrideView.windowID,
-                    value: ConfigOverride.profile(core.activeCore, current.name)
-                )
-            }
-            .disabled(currentProfile == nil)
-
-            MenuActionRow(
-                title: "Global Override",
-                systemImage: "gearshape.2",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                coordinator.openAppWindow(
-                    id: ConfigOverrideView.windowID,
-                    value: ConfigOverride.global(core.activeCore)
-                )
-            }
-
-            MenuActionRow(
-                title: "View Runtime Config",
-                systemImage: "doc.plaintext",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                coordinator.openAppWindow(id: RuntimeConfigView.windowID)
-            }
-            .disabled(core.runtimeConfig == nil)
-
-            MenuDivider()
-
-            MenuActionRow(
-                title: "Open Profiles Folder",
-                systemImage: "folder",
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                ProfileDirectory.open(for: core.activeCore, selecting: profileStore.selected?.fileURL)
-                coordinator.closeAll()
+                coordinator.openAppWindow(id: ProfileManagementView.windowID)
             }
         }
     }
 
-    // MARK: - 三级：自动更新间隔
+    @ViewBuilder
+    private func profileRow(_ profile: Profile) -> some View {
+        let selectionRow = MenuSelectionRow(
+            verbatimTitle: profile.displayName,
+            isSelected: profileStore.selectedName == profile.name,
+            isDimmedTitle: profile.isDeleted,
+            onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
+        ) {
+            profileStore.selectedName = profile.name
+            coordinator.closeLevel(level)
+        }
 
-    private func autoUpdateMenu(for profileName: String) -> some View {
-        let profile = profileStore.profiles.first { $0.name == profileName && !$0.isDeleted }
+        if profile.subscription != nil, !profile.isDeleted {
+            let isUpdating = profileStore.updatingNames.contains(profile.name)
+            HStack(spacing: 4) {
+                selectionRow
 
-        return VStack(alignment: .leading, spacing: 2) {
-            if let profile, let subscription = profile.subscription {
-                // 订阅建议的间隔可能不在预设选项中
-                let options = Self.autoUpdateIntervals.contains(subscription.interval)
-                    ? Self.autoUpdateIntervals
-                    : Self.autoUpdateIntervals + [subscription.interval]
-
-                ForEach(options, id: \.self) { interval in
-                    MenuSelectionRow(
-                        verbatimTitle: Self.intervalTitle(of: interval),
-                        isSelected: subscription.interval == interval
-                    ) {
-                        profileStore.setInterval(interval, of: profile)
-                        coordinator.closeLevel(level)
-                    }
+                MenuIconButton(
+                    systemImage: "arrow.triangle.2.circlepath",
+                    help: isUpdating ? "Updating Profile…" : "Update Profile",
+                    isLoading: isUpdating
+                ) {
+                    let store = profileStore
+                    Task { await Self.updateProfile(profile, in: store) }
                 }
-            } else {
-                emptyRow("None")
+                .disabled(isUpdating)
+                .onHover { if $0 { coordinator.hoverPlainRow(atLevel: level) } }
             }
+        } else {
+            selectionRow
         }
     }
 
@@ -514,12 +390,6 @@ struct MenuLevelView: View {
             }
 
             MenuDivider()
-
-            MenuInfoRow(
-                title: "Core Version",
-                systemImage: "tag",
-                value: coreVersion.version(for: core.activeCore) ?? String(localized: "Not Installed")
-            )
 
             MenuActionRow(
                 title: core.isUpdatingCore ? "Updating Core…" : "Update Core",
@@ -553,15 +423,43 @@ struct MenuLevelView: View {
     private var settingsMenu: some View {
         VStack(alignment: .leading, spacing: 2) {
             MenuToggleRow(
+                title: "Take Over System DNS",
+                systemImage: "server.rack",
+                isOn: Binding(get: { core.isSystemDNSEnabled }, set: { core.setSystemDNSEnabled($0) }),
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
+            )
+            .disabled(core.status != .running || core.kernelResolvesDNS)
+
+            MenuToggleRow(
+                title: "IPv6",
+                systemImage: "network",
+                isOn: Binding(get: { core.isIPv6Enabled }, set: { core.setIPv6Enabled($0) }),
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
+            )
+
+            MenuActionRow(
+                title: "Close All Connections",
+                systemImage: "xmark.circle",
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
+            ) {
+                core.closeAllConnections()
+            }
+            .disabled(core.status != .running)
+
+            MenuDivider()
+
+            MenuToggleRow(
                 title: "Launch at Login",
                 systemImage: "power",
-                isOn: Binding(get: { launchAtLogin.isEnabled }, set: { launchAtLogin.setEnabled($0) })
+                isOn: Binding(get: { launchAtLogin.isEnabled }, set: { launchAtLogin.setEnabled($0) }),
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             )
 
             MenuActionRow(
                 title: core.isUpdatingPanel ? "Downloading Dashboard…" : "Update Dashboard",
                 systemImage: "arrow.down.circle",
-                isLoading: core.isUpdatingPanel
+                isLoading: core.isUpdatingPanel,
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
                 core.updatePanel()
             }
@@ -572,12 +470,14 @@ struct MenuLevelView: View {
                 systemImage: "info.circle",
                 value: appVersion
             )
+            .onHover { if $0 { coordinator.hoverPlainRow(atLevel: level) } }
 
             MenuDivider()
 
             MenuActionRow(
                 title: "Restart MissingBox",
-                systemImage: "arrow.clockwise"
+                systemImage: "arrow.clockwise",
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
                 coordinator.closeAll()
                 AppDelegate.relaunch(stopping: core)
@@ -587,7 +487,8 @@ struct MenuLevelView: View {
                 title: "Quit MissingBox",
                 systemImage: "rectangle.portrait.and.arrow.right",
                 trailingText: "⌘Q",
-                isTrailingSubtle: true
+                isTrailingSubtle: true,
+                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
             ) {
                 coordinator.closeAll()
                 NSApplication.shared.terminate(nil)
@@ -640,10 +541,6 @@ struct MenuLevelView: View {
         }
     }
 
-    private static func intervalTitle(of interval: Int?) -> String {
-        interval.map { String(localized: "Every \($0) hours") } ?? String(localized: "Off")
-    }
-
     private static func updateProfile(_ profile: Profile, in store: ProfileStore) async {
         do {
             try await store.update(profile)
@@ -661,23 +558,6 @@ private struct MenuDivider: View {
         Divider()
             .padding(.vertical, 3)
             .padding(.horizontal, 4)
-    }
-}
-
-private struct MenuSectionHeader: View {
-    let title: LocalizedStringKey
-
-    init(_ title: LocalizedStringKey) {
-        self.title = title
-    }
-
-    var body: some View {
-        Text(title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.top, 2)
-            .padding(.bottom, 1)
     }
 }
 
@@ -705,12 +585,14 @@ private struct MenuRowIcon: View {
 /// 悬停高亮行按钮样式（支持父级展开态常亮）
 private struct MenuRowButtonStyle: ButtonStyle {
     var isActive = false
+    var rowHeight: CGFloat? = 28
     var onHoverEnter: (() -> Void)? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         MenuRowButtonBody(
             configuration: configuration,
             isActive: isActive,
+            rowHeight: rowHeight,
             onHoverEnter: onHoverEnter
         )
     }
@@ -718,6 +600,7 @@ private struct MenuRowButtonStyle: ButtonStyle {
     private struct MenuRowButtonBody: View {
         let configuration: Configuration
         let isActive: Bool
+        let rowHeight: CGFloat?
         let onHoverEnter: (() -> Void)?
 
         @Environment(\.isEnabled) private var isEnabled
@@ -726,7 +609,7 @@ private struct MenuRowButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .padding(.horizontal, 8)
-                .frame(height: 28)
+                .frame(height: rowHeight)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -760,7 +643,6 @@ private struct MenuActionRow: View {
     let title: LocalizedStringKey
     let systemImage: String
     var trailingText: String? = nil
-    var trailingColor: Color = .secondary
     var isTrailingSubtle = false
     var isLoading = false
     var onHoverEnter: (() -> Void)? = nil
@@ -780,7 +662,7 @@ private struct MenuActionRow: View {
                 if let trailingText {
                     Text(verbatim: trailingText)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(isTrailingSubtle ? AnyShapeStyle(.tertiary) : AnyShapeStyle(trailingColor))
+                        .foregroundStyle(isTrailingSubtle ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
                         .lineLimit(1)
                 }
             }
@@ -919,6 +801,41 @@ private struct MenuSubmenuRow: View {
         case .localized(let key): Text(key)
         case .verbatim(let text): Text(verbatim: text)
         }
+    }
+}
+
+/// 头部等自定义内容的可展开子菜单行（自适应高度，悬停或点击弹出侧边浮窗）
+private struct MenuHeaderSubmenuRow<Content: View>: View {
+    let isActive: Bool
+    let onHoverOpen: (NSRect) -> Void
+    let onClickOpen: (NSRect) -> Void
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var anchorBox = RowAnchorBox()
+
+    var body: some View {
+        Button {
+            guard isEnabled, let rect = anchorBox.screenRect else { return }
+            onClickOpen(rect)
+        } label: {
+            HStack(spacing: 8) {
+                content()
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .buttonStyle(
+            MenuRowButtonStyle(isActive: isActive, rowHeight: nil) {
+                guard isEnabled, let rect = anchorBox.screenRect else { return }
+                onHoverOpen(rect)
+            }
+        )
+        .background(RowAnchorView(box: anchorBox))
     }
 }
 
@@ -1070,10 +987,11 @@ private struct MenuInfoRow: View {
     }
 }
 
-/// 紧凑图标按钮（用于重启、复制密钥等）
+/// 紧凑图标按钮（用于重启、复制密钥、更新订阅等）
 private struct MenuIconButton: View {
     let systemImage: String
     let help: LocalizedStringKey
+    var isLoading = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -1081,15 +999,23 @@ private struct MenuIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .frame(width: 28, height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isHovered && isEnabled ? Color.primary.opacity(0.09) : .clear)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            Group {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.85)
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isHovered && isEnabled ? Color.primary.opacity(0.09) : .clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.plain)
         .opacity(isEnabled ? 1 : 0.4)

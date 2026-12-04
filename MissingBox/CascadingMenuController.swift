@@ -12,7 +12,6 @@ enum MenuRoute: Hashable {
     case proxyGroups
     case proxyGroup(String)
     case profiles
-    case autoUpdate(String)
     case core
     case settings
 }
@@ -27,11 +26,6 @@ final class WindowOpener {
 
     func open(id: String) {
         openWindow?(id: id)
-        NSApplication.shared.activate()
-    }
-
-    func open<Value: Codable & Hashable>(id: String, value: Value) {
-        openWindow?(id: id, value: value)
         NSApplication.shared.activate()
     }
 }
@@ -94,10 +88,6 @@ final class MenuCoordinator {
     func openAppWindow(id: String) {
         controller?.openAppWindow(id: id)
     }
-
-    func openAppWindow<Value: Codable & Hashable>(id: String, value: Value) {
-        controller?.openAppWindow(id: id, value: value)
-    }
 }
 
 /// 管理状态栏图标与多级无边框毛玻璃 NSPanel：
@@ -129,7 +119,6 @@ final class CascadingMenuController {
     private var globalMouseMonitor: Any?
     private var localEventMonitor: Any?
     private var screenObserver: NSObjectProtocol?
-    private var resignObserver: NSObjectProtocol?
 
     init(
         core: CoreManager,
@@ -383,11 +372,6 @@ final class CascadingMenuController {
     func openAppWindow(id: String) {
         closeAll()
         windowOpener.open(id: id)
-    }
-
-    func openAppWindow<Value: Codable & Hashable>(id: String, value: Value) {
-        closeAll()
-        windowOpener.open(id: id, value: value)
     }
 
     // MARK: - 面板构造与尺寸自适应

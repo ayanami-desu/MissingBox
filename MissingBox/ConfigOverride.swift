@@ -22,7 +22,7 @@ enum ConfigOverrideError: LocalizedError {
 
 /// 用户自定义的覆写：配置覆写只对单个配置生效，全局覆写对所有配置生效；
 /// 生成最终配置时先合并配置覆写，再合并全局覆写；mihomo 与 sing-box 各自独立存放
-nonisolated enum ConfigOverride: Codable, Hashable {
+nonisolated enum ConfigOverride {
     case global(CoreType)
     /// 以内核类型和配置名称区分
     case profile(CoreType, String)
@@ -43,10 +43,16 @@ nonisolated enum ConfigOverride: Codable, Hashable {
         }
     }
 
-    var title: String {
+    var hint: LocalizedStringKey {
         switch self {
-        case .global: String(localized: "Global Override")
-        case .profile(_, let name): String(localized: "Profile Override - \(name)")
+        case .global(.mihomo):
+            "Applies to all profiles, merged after the profile override. For lists, use +key to prepend and key+ to append."
+        case .profile(.mihomo, _):
+            "Applies only to this profile, merged before the global override. For lists, use +key to prepend and key+ to append."
+        case .global(.singBox):
+            "JSON object applied to all sing-box profiles after the profile override. For arrays, use +key to prepend and key+ to append."
+        case .profile(.singBox, _):
+            "JSON object applied only to this sing-box profile before the global override. For arrays, use +key to prepend and key+ to append."
         }
     }
 
@@ -134,62 +140,6 @@ nonisolated enum ConfigOverride: Codable, Hashable {
                 base[key] = .mapping(existing)
             } else {
                 base[key] = value
-            }
-        }
-    }
-}
-
-/// 编辑覆写内容，保存后立即重新加载内核配置
-struct ConfigOverrideView: View {
-    static let windowID = "config-override"
-
-    let target: ConfigOverride
-
-    @Environment(CoreManager.self) private var core
-    @Environment(ProfileStore.self) private var profileStore
-
-    @State private var text: String
-
-    init(target: ConfigOverride) {
-        self.target = target
-        _text = State(initialValue: target.load())
-    }
-
-    private var hint: LocalizedStringKey {
-        switch target {
-        case .global(.mihomo):
-            "Applies to all profiles, merged after the profile override. For lists, use +key to prepend and key+ to append."
-        case .profile(.mihomo, _):
-            "Applies only to this profile, merged before the global override. For lists, use +key to prepend and key+ to append."
-        case .global(.singBox):
-            "JSON object applied to all sing-box profiles after the profile override. For arrays, use +key to prepend and key+ to append."
-        case .profile(.singBox, _):
-            "JSON object applied only to this sing-box profile before the global override. For arrays, use +key to prepend and key+ to append."
-        }
-    }
-
-    var body: some View {
-        YAMLEditor(text: $text, hint: hint, save: save)
-            .navigationTitle(target.title)
-    }
-
-    /// 全局覆写只检查格式；配置覆写由内核校验合并后的配置
-    private func save() async throws {
-        switch target {
-        case .global(let coreType):
-            try target.save(text)
-            if core.activeCore == coreType {
-                core.reload()
-            }
-        case .profile(let coreType, let name):
-            guard profileStore.coreType == coreType,
-                  let profile = profileStore.profiles.first(where: { $0.name == name && !$0.isDeleted })
-            else {
-                throw ProfileError.notFound(name)
-            }
-            try await profileStore.saveOverride(text, of: profile)
-            if core.activeCore == coreType, profileStore.selectedName == name {
-                core.reload()
             }
         }
     }

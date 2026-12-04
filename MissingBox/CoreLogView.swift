@@ -55,18 +55,6 @@ struct CoreLogView: View {
     }
 }
 
-/// 菜单中的入口按钮；菜单栏应用默认不在前台，需要主动激活才能让窗口获得焦点
-struct CoreLogButton: View {
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Button("Open Log") {
-            openWindow(id: CoreLogView.windowID)
-            NSApplication.shared.activate()
-        }
-    }
-}
-
 /// 定时读取日志文件新增的内容；内核每次启动都会重建日志文件，发现文件被替换或变短时从头读取
 @Observable
 private final class LogTail {

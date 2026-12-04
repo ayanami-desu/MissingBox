@@ -121,37 +121,10 @@ struct MissingBoxApp: App {
     var body: some Scene {
         let _ = windowOpener.bind(openWindow)
 
-        Window("Add Profile", id: AddProfileView.windowID) {
-            AddProfileView()
-                .environment(profileStore)
-        }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        WindowGroup("Profile Info", id: ProfileInfoView.windowID, for: ProfileWindowTarget.self) { $target in
-            if let target {
-                ProfileInfoView(target: target)
-                    .environment(profileStore)
-            }
-        }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        WindowGroup("Edit Profile", id: ProfileEditorView.windowID, for: ProfileWindowTarget.self) { $target in
-            if let target {
-                ProfileEditorView(target: target)
-                    .environment(core)
-                    .environment(profileStore)
-            }
-        }
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        Window("Runtime Config", id: RuntimeConfigView.windowID) {
-            RuntimeConfigView()
+        Window("Profiles", id: ProfileManagementView.windowID) {
+            ProfileManagementView()
                 .environment(core)
+                .environment(profileStore)
         }
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
@@ -159,16 +132,6 @@ struct MissingBoxApp: App {
         Window("Core Log", id: CoreLogView.windowID) {
             CoreLogView()
                 .environment(core)
-        }
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        WindowGroup("Override", id: ConfigOverrideView.windowID, for: ConfigOverride.self) { $target in
-            if let target {
-                ConfigOverrideView(target: target)
-                    .environment(core)
-                    .environment(profileStore)
-            }
         }
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)

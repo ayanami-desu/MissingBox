@@ -8,12 +8,6 @@ import Darwin
 import Observation
 import os
 
-/// 配置信息与编辑窗口的标识，绑定所属内核，避免切换内核后误操作另一内核的同名配置
-nonisolated struct ProfileWindowTarget: Hashable, Codable {
-    var coreType: CoreType
-    var name: String
-}
-
 enum ProfileDirectory {
     /// 各内核独立的配置目录：mihomo 为 Profiles/，sing-box 为 Profiles-sing-box/
     static func url(for coreType: CoreType) -> URL {
@@ -79,6 +73,9 @@ struct Profile: Identifiable, Hashable {
 }
 
 struct Subscription: Codable, Hashable {
+    /// 自动更新间隔选项（小时），nil 表示关闭
+    static let autoUpdateIntervals: [Int?] = [nil, 6, 12, 24, 72]
+
     var url: URL
     var updatedAt: Date
     /// 自动更新间隔（小时）；nil 表示不自动更新
@@ -86,6 +83,10 @@ struct Subscription: Codable, Hashable {
 
     var nextUpdate: Date? {
         interval.map { updatedAt.addingTimeInterval(TimeInterval($0) * 3600) }
+    }
+
+    static func intervalTitle(of interval: Int?) -> String {
+        interval.map { String(localized: "Every \($0) hours") } ?? String(localized: "Off")
     }
 }
 
@@ -799,6 +800,6 @@ private nonisolated final class SubscriptionDownloadDelegate: NSObject, URLSessi
         else {
             return nil
         }
-        return max(1, Int(min(hours, 8760).rounded())))
+        return max(1, Int(min(hours, 8760).rounded()))
     }
 }

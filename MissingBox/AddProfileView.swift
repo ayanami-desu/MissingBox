@@ -21,7 +21,7 @@ enum ProfileSource: String, CaseIterable, Identifiable {
 }
 
 struct AddProfileView: View {
-    static let windowID = "add-profile"
+    var onAdded: ((String) -> Void)? = nil
 
     @Environment(ProfileStore.self) private var profileStore
     @Environment(\.dismiss) private var dismiss
@@ -156,21 +156,10 @@ struct AddProfileView: View {
                 defer { isLoading = false }
                 try await profileStore.importLocal(fileURL: fileURL, name: name)
             }
+            onAdded?(name)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
-        }
-    }
-}
-
-/// 菜单中的入口按钮；菜单栏应用默认不在前台，需要主动激活才能让窗口获得焦点
-struct AddProfileButton: View {
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Button("Add Profile") {
-            openWindow(id: AddProfileView.windowID)
-            NSApplication.shared.activate()
         }
     }
 }
