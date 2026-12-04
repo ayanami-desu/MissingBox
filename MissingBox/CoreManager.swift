@@ -33,7 +33,6 @@ final class CoreManager {
             guard status != oldValue else { return }
             status == .running ? startSync() : stopSync()
             if status != .running {
-                proxies = [:]
                 runtimeConfig = nil
                 kernelResolvesDNS = false
             }
@@ -44,7 +43,6 @@ final class CoreManager {
         didSet {
             guard mode != oldValue else { return }
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
-            updateProxyGroups()
             // 从内核同步来的修改无需再推回内核
             guard !isSyncing else { return }
             enqueue { await self.patch(["mode": self.mode.rawValue]) }
@@ -85,9 +83,6 @@ final class CoreManager {
     /// 内核正在使用的配置，即最近一次成功传入内核的内容
     private(set) var runtimeConfig: String?
 
-    /// 菜单中可快捷切换的策略组，随 proxies 和 mode 更新
-    private(set) var proxyGroups: [ProxyGroup] = []
-
     let controller = CoreController.load()
 
     /// 正在更新面板
@@ -103,9 +98,6 @@ final class CoreManager {
     private var dashboardDownloadURL: String?
 
     @ObservationIgnored private weak var profileStore: ProfileStore?
-    @ObservationIgnored private var proxies: [String: CoreController.Proxy] = [:] {
-        didSet { updateProxyGroups() }
-    }
 
     @ObservationIgnored private var profileURL: URL?
     @ObservationIgnored private var process: Process?
@@ -362,38 +354,6 @@ final class CoreManager {
         await enqueue { await self.stop() }.value
     }
 
-    /// 切换策略组选中的节点，先更新菜单再同步给内核
-    func selectProxy(_ name: String, in group: String) {
-        guard let index = proxyGroups.firstIndex(where: { $0.name == group }) else { return }
-        proxyGroups[index].now = name
-        enqueue {
-            guard self.status == .running else { return }
-            do {
-                try await self.controller.selectProxy(name, in: group)
-            } catch {
-                Notifier.post(id: "proxy", title: "Failed to Switch Proxy", body: error.localizedDescription)
-            }
-            await self.refreshProxies()
-        }
-    }
-
-    /// 解除策略组的锁定，恢复自动选择（仅 mihomo 支持）
-    func unfixProxy(in group: String) {
-        guard activeCore.supportsUnfixProxy,
-              let index = proxyGroups.firstIndex(where: { $0.name == group })
-        else { return }
-        proxyGroups[index].fixed = nil
-        enqueue {
-            guard self.status == .running else { return }
-            do {
-                try await self.controller.unfixProxy(in: group)
-            } catch {
-                Notifier.post(id: "proxy", title: "Failed to Unpin", body: error.localizedDescription)
-            }
-            await self.refreshProxies()
-        }
-    }
-
     /// 关闭当前所有连接，例如切换节点后让旧连接立即走新节点
     func closeAllConnections() {
         enqueue {
@@ -519,10 +479,9 @@ final class CoreManager {
         syncTask = nil
     }
 
-    /// 以内核当前设置为准更新并保存，之后重载、重启都会沿用；同时刷新策略组
+    /// 以内核当前设置为准更新并保存，之后重载、重启都会沿用
     private func sync() async {
         await syncConfigs()
-        await refreshProxies()
         await applySystemProxy(notifyOnFailure: false)
         await syncSystemDNS(notifyOnFailure: false)
     }
@@ -555,20 +514,6 @@ final class CoreManager {
             http: mixed ?? config.port.flatMap { $0 > 0 ? $0 : nil },
             socks: mixed ?? config.socksPort.flatMap { $0 > 0 ? $0 : nil }
         )
-    }
-
-    /// 读取策略组，内核未运行或请求失败时保持原样
-    private func refreshProxies() async {
-        guard status == .running, let proxies = try? await controller.proxies(), status == .running else { return }
-        self.proxies = proxies
-    }
-
-    /// 内容未变时不赋值，避免菜单无谓刷新
-    private func updateProxyGroups() {
-        let groups = ProxyGroup.list(from: proxies, mode: mode, coreType: activeCore)
-        if groups != proxyGroups {
-            proxyGroups = groups
-        }
     }
 
     /// mihomo 的 system DNS 读到可用的服务器后缓存 5 分钟。开机时内核先于网络启动，可能缓存了过渡阶段
@@ -699,7 +644,6 @@ final class CoreManager {
             dashboardDownloadURL = rendered.dashboardDownloadURL
             runtimeConfig = rendered.payload
             kernelResolvesDNS = rendered.kernelResolvesDNS
-            await refreshProxies()
             // 配置可能更换了代理端口
             await syncProxySettings()
             await syncSystemDNS()
@@ -764,7 +708,6 @@ final class CoreManager {
             }
             runtimeConfig = rendered.payload
             kernelResolvesDNS = rendered.kernelResolvesDNS
-            await refreshProxies()
             await syncProxySettings()
             await syncSystemDNS()
 

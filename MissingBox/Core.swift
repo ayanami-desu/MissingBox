@@ -103,11 +103,6 @@ nonisolated enum CoreType: String, CaseIterable, Identifiable, Codable {
         self == .mihomo
     }
 
-    /// 是否支持通过 DELETE /proxies/{group} 解除 URLTest/Fallback 锁定
-    var supportsUnfixProxy: Bool {
-        self == .mihomo
-    }
-
     /// GET /configs 是否返回真实的 TUN 状态和代理端口
     var supportsRemoteTunSync: Bool {
         self == .mihomo
@@ -121,14 +116,6 @@ nonisolated enum CoreType: String, CaseIterable, Identifiable, Codable {
     /// 系统 DNS 变化后是否需要重载以清除内核缓存
     var needsDNSChangeReload: Bool {
         self == .mihomo
-    }
-
-    /// 菜单栏中允许手动切换节点的策略组类型
-    var selectableGroupTypes: Set<String> {
-        switch self {
-        case .mihomo: ["Selector", "URLTest", "Fallback"]
-        case .singBox: ["Selector"]
-        }
     }
 }
 

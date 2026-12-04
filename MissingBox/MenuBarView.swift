@@ -41,11 +41,6 @@ struct MenuLevelView: View {
         return core.status.title
     }
 
-    private var proxyGroupsSummary: String? {
-        guard !core.proxyGroups.isEmpty else { return nil }
-        return core.proxyGroups.first?.now ?? "\(core.proxyGroups.count)"
-    }
-
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
     }
@@ -53,8 +48,6 @@ struct MenuLevelView: View {
     private var panelWidth: CGFloat {
         switch route {
         case nil: 276
-        case .proxyGroups: 248
-        case .proxyGroup: 260
         case .profiles: 248
         case .core: 252
         case .settings: 252
@@ -66,10 +59,6 @@ struct MenuLevelView: View {
             switch route {
             case nil:
                 rootMenu
-            case .proxyGroups:
-                proxyGroupsMenu
-            case .proxyGroup(let groupName):
-                proxyGroupMenu(named: groupName)
             case .profiles:
                 profilesMenu
             case .core:
@@ -134,16 +123,6 @@ struct MenuLevelView: View {
                     onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
                 )
             }
-
-            MenuSubmenuRow(
-                title: "Proxy Groups",
-                systemImage: "point.3.connected.trianglepath.dotted",
-                value: proxyGroupsSummary,
-                isActive: coordinator.isRouteActive(.proxyGroups, atParentLevel: level),
-                onHoverOpen: { coordinator.hoverSubmenu(.proxyGroups, fromLevel: level, rowScreenRect: $0) },
-                onClickOpen: { coordinator.openSubmenu(.proxyGroups, fromLevel: level, rowScreenRect: $0) }
-            )
-            .disabled(core.proxyGroups.isEmpty)
 
             MenuDivider()
 
@@ -249,70 +228,6 @@ struct MenuLevelView: View {
             }
         }
         .padding(.vertical, 4)
-    }
-
-    // MARK: - 二级：策略组列表
-
-    private var proxyGroupsMenu: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if core.proxyGroups.isEmpty {
-                emptyRow("None")
-            } else {
-                boundedList(itemCount: core.proxyGroups.count, maxHeight: 390) {
-                    ForEach(core.proxyGroups) { group in
-                        let childRoute = MenuRoute.proxyGroup(group.name)
-                        MenuSubmenuRow(
-                            verbatimTitle: group.name,
-                            value: group.now,
-                            isPinned: group.fixed != nil,
-                            isActive: coordinator.isRouteActive(childRoute, atParentLevel: level),
-                            onHoverOpen: { coordinator.hoverSubmenu(childRoute, fromLevel: level, rowScreenRect: $0) },
-                            onClickOpen: { coordinator.openSubmenu(childRoute, fromLevel: level, rowScreenRect: $0) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - 三级：策略组节点列表
-
-    private func proxyGroupMenu(named groupName: String) -> some View {
-        let group = core.proxyGroups.first { $0.name == groupName }
-
-        return VStack(alignment: .leading, spacing: 2) {
-            if let group {
-                if group.fixed != nil, core.activeCore.supportsUnfixProxy {
-                    MenuActionRow(
-                        title: "Unpin",
-                        systemImage: "pin.slash"
-                    ) {
-                        core.unfixProxy(in: group.name)
-                        coordinator.closeLevel(level)
-                    }
-
-                    MenuDivider()
-                }
-
-                boundedList(itemCount: group.members.count, maxHeight: 420) {
-                    ForEach(group.members) { member in
-                        MenuSelectionRow(
-                            verbatimTitle: member.name,
-                            isSelected: group.now == member.name,
-                            trailingText: member.delayText,
-                            trailingColor: delayColor(for: member.delay),
-                            isMonospacedTrailing: true
-                        ) {
-                            core.selectProxy(member.name, in: group.name)
-                            coordinator.closeLevel(level)
-                        }
-                        .disabled(!group.isSelectable)
-                    }
-                }
-            } else {
-                emptyRow("None")
-            }
-        }
     }
 
     // MARK: - 二级：配置管理
@@ -531,16 +446,6 @@ struct MenuLevelView: View {
             .padding(.vertical, 8)
     }
 
-    private func delayColor(for delay: Int?) -> Color {
-        switch delay {
-        case nil: .secondary
-        case 0: .red
-        case let ms? where ms < 200: .green
-        case let ms? where ms < 500: .orange
-        default: .red
-        }
-    }
-
     private static func updateProfile(_ profile: Profile, in store: ProfileStore) async {
         do {
             try await store.update(profile)
@@ -697,15 +602,9 @@ private struct RowAnchorView: NSViewRepresentable {
 
 /// 悬浮展开子菜单的行（悬停或点击均弹出侧边下级浮窗，展开期间保持高亮）
 private struct MenuSubmenuRow: View {
-    private enum Title {
-        case localized(LocalizedStringKey)
-        case verbatim(String)
-    }
-
-    private let title: Title
+    private let title: LocalizedStringKey
     private let systemImage: String?
     private let value: String?
-    private let isPinned: Bool
     private let isActive: Bool
     private let onHoverOpen: (NSRect) -> Void
     private let onClickOpen: (NSRect) -> Void
@@ -717,33 +616,13 @@ private struct MenuSubmenuRow: View {
         title: LocalizedStringKey,
         systemImage: String? = nil,
         value: String? = nil,
-        isPinned: Bool = false,
         isActive: Bool,
         onHoverOpen: @escaping (NSRect) -> Void,
         onClickOpen: @escaping (NSRect) -> Void
     ) {
-        self.title = .localized(title)
+        self.title = title
         self.systemImage = systemImage
         self.value = value
-        self.isPinned = isPinned
-        self.isActive = isActive
-        self.onHoverOpen = onHoverOpen
-        self.onClickOpen = onClickOpen
-    }
-
-    init(
-        verbatimTitle: String,
-        systemImage: String? = nil,
-        value: String? = nil,
-        isPinned: Bool = false,
-        isActive: Bool,
-        onHoverOpen: @escaping (NSRect) -> Void,
-        onClickOpen: @escaping (NSRect) -> Void
-    ) {
-        self.title = .verbatim(verbatimTitle)
-        self.systemImage = systemImage
-        self.value = value
-        self.isPinned = isPinned
         self.isActive = isActive
         self.onHoverOpen = onHoverOpen
         self.onClickOpen = onClickOpen
@@ -759,19 +638,13 @@ private struct MenuSubmenuRow: View {
                     MenuRowIcon(systemImage: systemImage)
                 }
 
-                titleText
+                Text(title)
                     .font(.system(size: 13))
                     .lineLimit(1)
 
                 Spacer(minLength: 8)
 
                 HStack(spacing: 4) {
-                    if isPinned {
-                        Image(systemName: "pin.fill")
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(.secondary)
-                    }
-
                     if let value {
                         Text(verbatim: value)
                             .font(.system(size: 12))
@@ -793,14 +666,6 @@ private struct MenuSubmenuRow: View {
             }
         )
         .background(RowAnchorView(box: anchorBox))
-    }
-
-    @ViewBuilder
-    private var titleText: some View {
-        switch title {
-        case .localized(let key): Text(key)
-        case .verbatim(let text): Text(verbatim: text)
-        }
     }
 }
 
@@ -844,8 +709,6 @@ private struct MenuSelectionRow: View {
     let verbatimTitle: String
     let isSelected: Bool
     var trailingText: String? = nil
-    var trailingColor: Color = .secondary
-    var isMonospacedTrailing = false
     var isDimmedTitle = false
     var onHoverEnter: (() -> Void)? = nil
     let action: () -> Void
@@ -872,8 +735,8 @@ private struct MenuSelectionRow: View {
 
                 if let trailingText {
                     Text(verbatim: trailingText)
-                        .font(isMonospacedTrailing ? .system(size: 11.5).monospacedDigit() : .system(size: 11.5))
-                        .foregroundStyle(trailingColor)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }

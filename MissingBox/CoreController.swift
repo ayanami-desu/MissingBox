@@ -241,46 +241,6 @@ nonisolated struct CoreController {
         try await send("PATCH", "/configs", body: body)
     }
 
-    /// 节点或策略组，策略组才有 all 和 now
-    struct Proxy: Decodable {
-        struct History: Decodable { var delay: Int }
-        struct Extra: Decodable { var history: [History]? }
-        var type: String
-        var all: [String]?
-        var now: String?
-        /// URLTest、Fallback 手动锁定的节点，空字符串表示自动选择（仅 mihomo）
-        var fixed: String?
-        var hidden: Bool?
-        var history: [History]?
-        /// 按测速 URL 分别记录的结果，策略组自定义了 url 时测速结果只在这里
-        var extra: [String: Extra]?
-        /// 策略组的测速 URL
-        var testUrl: String?
-    }
-
-    /// GET /proxies，读取全部节点和策略组
-    func proxies() async throws -> [String: Proxy] {
-        struct Response: Decodable { var proxies: [String: Proxy] }
-        let data = try await send("GET", "/proxies")
-        return try JSONDecoder().decode(Response.self, from: data).proxies
-    }
-
-    /// PUT /proxies/{group}，切换策略组选中的节点
-    func selectProxy(_ name: String, in group: String) async throws {
-        try await send("PUT", Self.proxyPath(group), body: ["name": name])
-    }
-
-    /// DELETE /proxies/{group}，解除 URLTest、Fallback 的锁定，同时清除内核缓存中的选择（仅 mihomo）
-    func unfixProxy(in group: String) async throws {
-        try await send("DELETE", Self.proxyPath(group))
-    }
-
-    private static func proxyPath(_ group: String) -> String {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove("/")
-        return "/proxies/" + (group.addingPercentEncoding(withAllowedCharacters: allowed) ?? group)
-    }
-
     /// DELETE /connections，关闭当前所有连接
     func closeAllConnections() async throws {
         try await send("DELETE", "/connections")

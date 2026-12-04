@@ -9,8 +9,6 @@ import SwiftUI
 
 /// 级联子菜单的路由标识
 enum MenuRoute: Hashable {
-    case proxyGroups
-    case proxyGroup(String)
     case profiles
     case core
     case settings
