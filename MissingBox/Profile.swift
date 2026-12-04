@@ -278,8 +278,6 @@ final class ProfileStore {
 
     /// 订阅配置更新完成后调用，参数为内核类型和配置名称
     @ObservationIgnored var onUpdate: ((CoreType, String) -> Void)?
-    /// 配置重命名后调用，参数为内核类型、旧名称和新名称，用于迁移其他地方引用的配置名称
-    @ObservationIgnored var onRename: ((CoreType, String, String) -> Void)?
 
     init(coreType: CoreType = .mihomo) {
         self.coreType = coreType
@@ -391,7 +389,6 @@ final class ProfileStore {
         ConfigOverride.renameProfileOverride(for: coreType, from: oldName, to: newName)
         subscriptions[newName] = subscriptions.removeValue(forKey: oldName)
         saveSubscriptions()
-        onRename?(coreType, oldName, newName)
 
         if selectedName == oldName {
             // didSet 中会刷新列表

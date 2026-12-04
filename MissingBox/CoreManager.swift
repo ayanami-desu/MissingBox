@@ -103,7 +103,6 @@ final class CoreManager {
     private var dashboardDownloadURL: String?
 
     @ObservationIgnored private weak var profileStore: ProfileStore?
-    @ObservationIgnored private weak var wiFiAutoSwitch: WiFiAutoSwitch?
     @ObservationIgnored private var proxies: [String: CoreController.Proxy] = [:] {
         didSet { updateProxyGroups() }
     }
@@ -149,9 +148,8 @@ final class CoreManager {
         UserDefaults.standard.string(forKey: coreTypeKey).flatMap(CoreType.init) ?? .mihomo
     }
 
-    init(profileStore: ProfileStore, wiFiAutoSwitch: WiFiAutoSwitch? = nil) {
+    init(profileStore: ProfileStore) {
         self.profileStore = profileStore
-        self.wiFiAutoSwitch = wiFiAutoSwitch
         activeCore = profileStore.coreType
         mode = UserDefaults.standard.string(forKey: Self.modeKey).flatMap(ProxyMode.init) ?? .rule
         isTunEnabled = UserDefaults.standard.bool(forKey: Self.tunKey)
@@ -202,7 +200,7 @@ final class CoreManager {
         observeSelection(of: profileStore)
     }
 
-    /// 切换内核：先停止当前内核并恢复系统代理，再切换配置目录与 Wi-Fi 规则，若新内核有选中配置则自动启动
+    /// 切换内核：先停止当前内核并恢复系统代理，再切换配置目录，若新内核有选中配置则自动启动
     func switchCore(to newCore: CoreType) {
         guard newCore != activeCore else { return }
         enqueue {
@@ -217,7 +215,6 @@ final class CoreManager {
             self.proxyPorts = nil
 
             self.profileStore?.switchCore(to: newCore)
-            self.wiFiAutoSwitch?.switchCore(to: newCore)
             self.profileURL = self.profileStore?.selected.flatMap { $0.isDeleted ? nil : $0.fileURL }
             self.isSwitchingCore = false
 
@@ -481,7 +478,7 @@ final class CoreManager {
     }
 
     /// 排队中的应用会读取执行时最新的配置和设置，尚未执行时不再重复排队，
-    /// 使同时修改的配置、TUN（例如按 Wi-Fi 切换）只重载一次
+    /// 使同时修改的配置与设置只重载一次
     private func scheduleApply() {
         guard !isApplyScheduled else { return }
         isApplyScheduled = true

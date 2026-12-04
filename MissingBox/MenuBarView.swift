@@ -16,7 +16,6 @@ struct MenuLevelView: View {
     var core: CoreManager
     var profileStore: ProfileStore
     var coreVersion: CoreVersionMonitor
-    var wiFiAutoSwitch: WiFiAutoSwitch
     var launchAtLogin: LaunchAtLogin
     var coordinator: MenuCoordinator
 
@@ -458,16 +457,6 @@ struct MenuLevelView: View {
                 coordinator.openAppWindow(id: RuntimeConfigView.windowID)
             }
             .disabled(core.runtimeConfig == nil)
-
-            MenuActionRow(
-                title: "Switch by Wi-Fi",
-                systemImage: "wifi",
-                trailingText: wiFiAutoSwitch.isEnabled ? String(localized: "On") : nil,
-                trailingColor: wiFiAutoSwitch.isEnabled ? .accentColor : .secondary,
-                onHoverEnter: { coordinator.hoverPlainRow(atLevel: level) }
-            ) {
-                coordinator.openAppWindow(id: WiFiAutoSwitchView.windowID)
-            }
 
             MenuDivider()
 

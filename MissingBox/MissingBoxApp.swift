@@ -83,7 +83,6 @@ struct MissingBoxApp: App {
     @State private var coreVersion: CoreVersionMonitor
     @State private var launchAtLogin: LaunchAtLogin
     @State private var profileStore: ProfileStore
-    @State private var wiFiAutoSwitch: WiFiAutoSwitch
     @State private var core: CoreManager
     @State private var windowOpener: WindowOpener
     @State private var menuController: CascadingMenuController
@@ -94,18 +93,12 @@ struct MissingBoxApp: App {
         let coreVersion = CoreVersionMonitor()
         let launchAtLogin = LaunchAtLogin()
         let profileStore = ProfileStore(coreType: activeCore)
-        // 先按当前 Wi-Fi 选好配置、TUN 和代理模式，内核直接以它们启动
-        let wiFiAutoSwitch = WiFiAutoSwitch(profileStore: profileStore)
-        let core = CoreManager(profileStore: profileStore, wiFiAutoSwitch: wiFiAutoSwitch)
-        wiFiAutoSwitch.attach(core)
+        let core = CoreManager(profileStore: profileStore)
         // 手动或自动更新正在使用的订阅后，重新加载内核
         profileStore.onUpdate = { [weak profileStore, weak core] coreType, name in
             if core?.activeCore == coreType, profileStore?.selectedName == name {
                 core?.reload()
             }
-        }
-        profileStore.onRename = { [weak wiFiAutoSwitch] coreType, oldName, newName in
-            wiFiAutoSwitch?.renameProfile(for: coreType, from: oldName, to: newName)
         }
 
         let windowOpener = WindowOpener()
@@ -113,7 +106,6 @@ struct MissingBoxApp: App {
             core: core,
             profileStore: profileStore,
             coreVersion: coreVersion,
-            wiFiAutoSwitch: wiFiAutoSwitch,
             launchAtLogin: launchAtLogin,
             windowOpener: windowOpener
         )
@@ -121,7 +113,6 @@ struct MissingBoxApp: App {
         _coreVersion = State(initialValue: coreVersion)
         _launchAtLogin = State(initialValue: launchAtLogin)
         _profileStore = State(initialValue: profileStore)
-        _wiFiAutoSwitch = State(initialValue: wiFiAutoSwitch)
         _core = State(initialValue: core)
         _windowOpener = State(initialValue: windowOpener)
         _menuController = State(initialValue: menuController)
@@ -162,16 +153,6 @@ struct MissingBoxApp: App {
             RuntimeConfigView()
                 .environment(core)
         }
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        Window("Switch by Wi-Fi", id: WiFiAutoSwitchView.windowID) {
-            WiFiAutoSwitchView()
-                .environment(wiFiAutoSwitch)
-                .environment(core)
-                .environment(profileStore)
-        }
-        .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
 

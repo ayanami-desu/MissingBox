@@ -117,7 +117,6 @@ final class CascadingMenuController {
     private let core: CoreManager
     private let profileStore: ProfileStore
     private let coreVersion: CoreVersionMonitor
-    private let wiFiAutoSwitch: WiFiAutoSwitch
     private let launchAtLogin: LaunchAtLogin
     private let windowOpener: WindowOpener
     private let coordinator = MenuCoordinator()
@@ -136,14 +135,12 @@ final class CascadingMenuController {
         core: CoreManager,
         profileStore: ProfileStore,
         coreVersion: CoreVersionMonitor,
-        wiFiAutoSwitch: WiFiAutoSwitch,
         launchAtLogin: LaunchAtLogin,
         windowOpener: WindowOpener
     ) {
         self.core = core
         self.profileStore = profileStore
         self.coreVersion = coreVersion
-        self.wiFiAutoSwitch = wiFiAutoSwitch
         self.launchAtLogin = launchAtLogin
         self.windowOpener = windowOpener
         self.coordinator.controller = self
@@ -403,7 +400,6 @@ final class CascadingMenuController {
                 core: core,
                 profileStore: profileStore,
                 coreVersion: coreVersion,
-                wiFiAutoSwitch: wiFiAutoSwitch,
                 launchAtLogin: launchAtLogin,
                 coordinator: coordinator
             )

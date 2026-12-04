@@ -10,13 +10,15 @@
 
 ## 构建与验证
 
-- 没有测试目标，也没有测试套件：改动通过构建 + 实际运行菜单栏应用验证（启动内核、切换模式/节点、开关 TUN、开关系统代理、Wi-Fi 切换等真实路径），不要新增测试脚手架来「证明」改动。
+- 没有测试目标，也没有测试套件：改动通过构建 + 实际运行菜单栏应用验证（启动内核、切换模式、开关 TUN、开关系统代理等真实路径），不要新增测试脚手架来「证明」改动。
 - 构建需要 Xcode 27（工程 `objectVersion = 110`），CI 使用 `xcode-27` 镜像：
 
   ```sh
   xcodebuild -project MissingBox.xcodeproj -scheme MissingBox -configuration Release \
     -destination "generic/platform=macOS" ARCHS=arm64 build
   ```
+
+- 本地改动完成后直接运行 `./build.sh` 自动构建（Release arm64、ad-hoc 签名）、优雅退出旧实例、替换 `/Applications/MissingBox.app` 并重新启动（支持 `--debug`、`--no-launch`）。
 
 - 唯一依赖是 Yams（SPM，`Package.resolved` 已提交）；YAML 一律走 `CoreConfig`/`ConfigOverride` 中的 Yams `Node` API，不要引入第二个 YAML 库或改用字符串拼接。
 - `MissingBox/` 是 `PBXFileSystemSynchronizedRootGroup`：新增/删除源文件放进该目录即参与编译，**不要手改 `project.pbxproj` 添加文件引用**，只在改构建设置时才动工程文件。
@@ -35,12 +37,11 @@
 - 所有内核操作经 `CoreManager.enqueue` 串行执行，避免启动/重载/同步交错；新增内核操作走 `enqueue`，不要另起并发任务直接调用 `CoreController`。
 - 工程 `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`：默认主线程隔离，离开主线程需显式 `nonisolated` + `@concurrent`（参考 `CoreConfig.render`、`ConfigValidator.check`）。
 - TUN 首次开启需要管理员授权：`TunPermission` 把内核设为 root 所有并加 setuid 位；替换内核文件后权限丢失，需要重新授权。
-- 内核不会推送设置变化，`CoreManager.startSync()` 定时读取并同步在面板中修改的模式、节点等状态；不要假设存在推送通道。
-- Wi-Fi 切换等同一轮修改配置与 TUN 时，依赖 `CoreManager.scheduleApply()` 合并为一次热重载；新增设置变更走 `scheduleApply()`/`enqueue`，不要绕过队列直接操作内核。
+- 内核不会推送设置变化，`CoreManager.startSync()` 定时读取并同步在面板中修改的模式、TUN 等状态；不要假设存在推送通道。
+- 需要合并同一轮的配置与设置变更时，依赖 `CoreManager.scheduleApply()` 合并为一次热重载；新增设置变更走 `scheduleApply()`/`enqueue`，不要绕过队列直接操作内核。
 - 修改 `mode` 通过 `patch` 即时下发给运行中的内核；修改 TUN、配置或覆写走 `scheduleApply()` 重新渲染整包配置。不要用 `patch` 修改需要重渲染的设置。
-- `WiFiAutoSwitch` 只在功能被用户开启时请求定位权限（macOS 读取 SSID 所需），网络变化后等待 2 秒再读取；不要在启动时请求权限或去掉 debounce。
 - 系统代理必须保持「改前备份 → 关闭/退出时恢复」的对称性（`SystemProxy` 的 UserDefaults backup 与 `restoreIfNeeded`），`CoreManager.init` 会恢复上次异常退出遗留的设置；改动时不得破坏恢复路径。
-- 状态类用 `@Observable`（`CoreManager`、`ProfileStore`、`CoreVersionMonitor`、`LaunchAtLogin`、`WiFiAutoSwitch`），视图通过 `.environment(...)` 注入，不要改成 `ObservableObject`/单例。
+- 状态类用 `@Observable`（`CoreManager`、`ProfileStore`、`CoreVersionMonitor`、`LaunchAtLogin`），视图通过 `.environment(...)` 注入，不要改成 `ObservableObject`/单例。
 
 ## 代码约定
 
