@@ -35,11 +35,11 @@ struct AddProfileView: View {
     @State private var errorMessage: String?
 
     private var subscriptionURL: URL? {
-        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed), ["http", "https"].contains(url.scheme?.lowercased()) else {
-            return nil
-        }
-        return url
+        try? SubscriptionURLValidator.validate(urlString)
+    }
+
+    private var subscriptionValidationHint: String? {
+        SubscriptionURLValidator.validationHint(for: urlString)
     }
 
     private var trimmedName: String {
@@ -67,6 +67,11 @@ struct AddProfileView: View {
                 switch source {
                 case .subscription:
                     TextField("Subscription URL", text: $urlString, prompt: Text(verbatim: "https://"))
+                    if errorMessage == nil, let subscriptionValidationHint {
+                        Text(subscriptionValidationHint)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                 case .local:
                     LabeledContent("Config File") {
                         HStack {

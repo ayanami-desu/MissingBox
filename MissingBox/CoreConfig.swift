@@ -84,7 +84,10 @@ nonisolated struct CoreConfig {
         applyIPv6(to: &root)
         applyTun(to: &root)
 
-        let uiName = root["external-ui-name"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+        let uiName = Self.sanitizedUIName(root["external-ui-name"]?.string)
+        if uiName == nil {
+            root["external-ui-name"] = nil
+        }
         return Rendered(
             payload: try Self.serialize(root),
             uiName: uiName,
@@ -110,12 +113,30 @@ nonisolated struct CoreConfig {
         try Yams.serialize(node: .mapping(root), width: -1, allowUnicode: true)
     }
 
-    /// 面板由内核托管在工作目录中的随机目录下，未指定下载地址时使用 metacubexd
+    /// 面板由内核托管在工作目录中的随机目录下，未指定或地址不安全时使用 metacubexd
     private func applyUI(to root: inout Node.Mapping) {
         root["external-ui"] = Node(controller.uiPath)
-        if root["external-ui-url"]?.string?.isEmpty ?? true {
-            root["external-ui-url"] = Node(Self.defaultUIURL)
+        if let customURL = root["external-ui-url"]?.string,
+           !customURL.isEmpty,
+           (try? SubscriptionURLValidator.validate(customURL)) != nil {
+            return
         }
+        root["external-ui-url"] = Node(Self.defaultUIURL)
+    }
+
+    /// 过滤外部面板子目录名中的路径穿越与控制字符
+    private static func sanitizedUIName(_ name: String?) -> String? {
+        guard let name,
+              !name.isEmpty,
+              !name.hasPrefix("."),
+              !name.contains("/"),
+              !name.contains("\\"),
+              !name.contains(":"),
+              !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+        else {
+            return nil
+        }
+        return name
     }
 
     /// 按应用内 IPv6 状态同步顶层 ipv6 与 dns.ipv6；关闭时同时移除 tun.inet6-address，避免无 IPv6 网络下产生无效路由

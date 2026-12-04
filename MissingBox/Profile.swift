@@ -4,7 +4,9 @@
 //
 
 import AppKit
+import Darwin
 import Observation
+import os
 
 /// 配置信息与编辑窗口的标识，绑定所属内核，避免切换内核后误操作另一内核的同名配置
 nonisolated struct ProfileWindowTarget: Hashable, Codable {
@@ -89,6 +91,12 @@ struct Subscription: Codable, Hashable {
 
 enum ProfileError: LocalizedError {
     case badStatus(Int)
+    case invalidSubscriptionURL
+    case insecureSubscriptionURL
+    case unsafeSubscriptionHost
+    case unsafeRedirect
+    case tooManyRedirects
+    case responseTooLarge
     case invalidName
     case duplicateName(String)
     case notFound(String)
@@ -99,6 +107,12 @@ enum ProfileError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badStatus(let code): String(localized: "Subscription request failed (HTTP \(code))")
+        case .invalidSubscriptionURL: String(localized: "Invalid subscription URL")
+        case .insecureSubscriptionURL: String(localized: "Subscription URL must use HTTPS")
+        case .unsafeSubscriptionHost: String(localized: "Subscription URL cannot point to a local or private network address")
+        case .unsafeRedirect: String(localized: "Subscription request redirected to an unsafe address")
+        case .tooManyRedirects: String(localized: "Too many subscription redirects")
+        case .responseTooLarge: String(localized: "Subscription content is too large")
         case .invalidName: String(localized: "The name can’t be empty, start with “.”, or contain “/” or “:”")
         case .duplicateName(let name): String(localized: "A profile named “\(name)” already exists")
         case .notFound(let name): String(localized: "The profile “\(name)” no longer exists")
@@ -106,6 +120,129 @@ enum ProfileError: LocalizedError {
         case .saveFailed: String(localized: "Unable to save the profile file")
         case .deleteFailed: String(localized: "Unable to move the profile to the Trash")
         }
+    }
+}
+
+/// 校验远程订阅及面板下载链接：仅允许公网 HTTPS 地址，拦截本地回环、链路本地、保留及内网地址
+nonisolated enum SubscriptionURLValidator {
+    @discardableResult
+    static func validate(_ rawString: String) throws -> URL {
+        let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = URL(string: trimmed) else {
+            throw ProfileError.invalidSubscriptionURL
+        }
+        return try validate(url)
+    }
+
+    @discardableResult
+    static func validate(_ url: URL) throws -> URL {
+        guard let scheme = url.scheme?.lowercased() else {
+            throw ProfileError.invalidSubscriptionURL
+        }
+        guard scheme == "https" else {
+            throw ProfileError.insecureSubscriptionURL
+        }
+        guard let host = url.host(percentEncoded: false), !host.isEmpty else {
+            throw ProfileError.invalidSubscriptionURL
+        }
+        if isBlockedHost(host) {
+            throw ProfileError.unsafeSubscriptionHost
+        }
+        return url
+    }
+
+    /// 用户已输入完整协议头（含 `://`）但未通过校验时返回提示，避免打字中途报错
+    static func validationHint(for rawString: String) -> String? {
+        let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.contains("://") else { return nil }
+        do {
+            try validate(trimmed)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    static func isBlockedHost(_ rawHost: String) -> Bool {
+        var host = rawHost.lowercased()
+        if host.hasPrefix("[") && host.hasSuffix("]") {
+            host = String(host.dropFirst().dropLast())
+        }
+        if let zoneIndex = host.firstIndex(of: "%") {
+            host = String(host[..<zoneIndex])
+        }
+        while host.hasSuffix(".") {
+            host.removeLast()
+        }
+        guard !host.isEmpty else { return true }
+
+        if host == "localhost"
+            || host.hasSuffix(".localhost")
+            || host.hasSuffix(".local")
+            || host.hasSuffix(".internal") {
+            return true
+        }
+
+        // 先检测标准及非规范 IPv4 字面量（含八进制、十六进制、整数与短格式如 127.1）
+        var ipv4 = in_addr()
+        if inet_pton(AF_INET, host, &ipv4) == 1 || inet_aton(host, &ipv4) == 1 {
+            return isBlockedIPv4(UInt32(bigEndian: ipv4.s_addr))
+        }
+
+        var ipv6 = in6_addr()
+        if inet_pton(AF_INET6, host, &ipv6) == 1 {
+            return isBlockedIPv6(ipv6)
+        }
+
+        return false
+    }
+
+    private static func isBlockedIPv4(_ address: UInt32) -> Bool {
+        let firstOctet = (address >> 24) & 0xFF
+        let secondOctet = (address >> 16) & 0xFF
+
+        switch firstOctet {
+        case 0: return true // 0.0.0.0/8 本网络/未指定
+        case 10: return true // 10.0.0.0/8 私网
+        case 127: return true // 127.0.0.0/8 回环
+        case 169 where secondOctet == 254: return true // 169.254.0.0/16 链路本地与元数据地址
+        case 172 where (16...31).contains(secondOctet): return true // 172.16.0.0/12 私网
+        case 192 where secondOctet == 168: return true // 192.168.0.0/16 私网
+        case 224...255: return true // 组播与保留地址段
+        default: return false
+        }
+    }
+
+    private static func isBlockedIPv6(_ address: in6_addr) -> Bool {
+        let bytes = withUnsafeBytes(of: address) { Array($0) }
+        guard bytes.count == 16 else { return true }
+
+        // ::/96（含未指定 ::、回环 ::1 及 IPv4 兼容地址）
+        if bytes[0..<12].allSatisfy({ $0 == 0 }) {
+            let mapped = (UInt32(bytes[12]) << 24)
+                | (UInt32(bytes[13]) << 16)
+                | (UInt32(bytes[14]) << 8)
+                | UInt32(bytes[15])
+            return mapped == 0 || mapped == 1 || isBlockedIPv4(mapped)
+        }
+
+        // ::ffff:0:0/96（IPv4 映射 IPv6 地址）
+        if bytes[0..<10].allSatisfy({ $0 == 0 }) && bytes[10] == 0xFF && bytes[11] == 0xFF {
+            let mapped = (UInt32(bytes[12]) << 24)
+                | (UInt32(bytes[13]) << 16)
+                | (UInt32(bytes[14]) << 8)
+                | UInt32(bytes[15])
+            return isBlockedIPv4(mapped)
+        }
+
+        // fc00::/7 唯一本地地址
+        if (bytes[0] & 0xFE) == 0xFC { return true }
+        // fe80::/10 链路本地地址
+        if bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80 { return true }
+        // ff00::/8 组播地址
+        if bytes[0] == 0xFF { return true }
+
+        return false
     }
 }
 
@@ -180,8 +317,9 @@ final class ProfileStore {
     func addSubscription(url: URL, name: String) async throws {
         let targetCore = coreType
         try checkName(name)
-        let (data, interval) = try await Self.download(url, userAgent: targetCore.subscriptionUserAgent)
-        let subscription = Subscription(url: url, updatedAt: .now, interval: interval ?? Self.defaultInterval)
+        let validatedURL = try SubscriptionURLValidator.validate(url)
+        let (data, interval) = try await Self.download(validatedURL, userAgent: targetCore.subscriptionUserAgent)
+        let subscription = Subscription(url: validatedURL, updatedAt: .now, interval: interval ?? Self.defaultInterval)
         try await add(name: name, data: data, subscription: subscription, coreType: targetCore)
     }
 
@@ -210,7 +348,8 @@ final class ProfileStore {
         updatingNames.insert(profile.name)
         defer { updatingNames.remove(profile.name) }
 
-        let (data, _) = try await Self.download(url ?? subscription.url, userAgent: targetCore.subscriptionUserAgent)
+        let validatedURL = try SubscriptionURLValidator.validate(url ?? subscription.url)
+        let (data, _) = try await Self.download(validatedURL, userAgent: targetCore.subscriptionUserAgent)
         try await ConfigValidator.validate(
             profile: data,
             profileOverride: ConfigOverride.profile(targetCore, profile.name).load(),
@@ -220,8 +359,8 @@ final class ProfileStore {
 
         guard coreType == targetCore else { return }
         // 下载期间可能修改了自动更新间隔，以最新的为准
-        if let url {
-            subscriptions[profile.name]?.url = url
+        if url != nil {
+            subscriptions[profile.name]?.url = validatedURL
         }
         subscriptions[profile.name]?.updatedAt = .now
         saveSubscriptions()
@@ -305,7 +444,7 @@ final class ProfileStore {
     private func write(_ data: Data, to profile: Profile) throws {
         try checkExists(profile)
         do {
-            try data.write(to: profile.fileURL, options: .atomic)
+            try Self.writePrivateFile(data, to: profile.fileURL)
         } catch {
             NSLog("写入配置失败：\(error)")
             throw ProfileError.saveFailed
@@ -318,13 +457,15 @@ final class ProfileStore {
         }
     }
 
-    /// 名称即文件名：需合法、不为保留名且不与目录中已有配置重复（APFS 默认不区分大小写）；
+    /// 名称即文件名：需合法、不含控制字符、不为保留名且不与目录中已有配置重复（APFS 默认不区分大小写）；
     /// 重命名时排除配置自身，允许只修改大小写
     func checkName(_ name: String, excluding current: String? = nil) throws {
         guard !name.isEmpty,
               !name.hasPrefix("."),
               !name.contains("/"),
               !name.contains(":"),
+              !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
+              name.utf8.count <= 200,
               name.caseInsensitiveCompare("profiles") != .orderedSame
         else {
             throw ProfileError.invalidName
@@ -349,7 +490,7 @@ final class ProfileStore {
 
         guard ProfileDirectory.createIfNeeded(for: targetCore) else { throw ProfileError.saveFailed }
         do {
-            try data.write(to: ProfileDirectory.fileURL(forName: name, coreType: targetCore), options: .atomic)
+            try Self.writePrivateFile(data, to: ProfileDirectory.fileURL(forName: name, coreType: targetCore))
         } catch {
             NSLog("写入配置失败：\(error)")
             throw ProfileError.saveFailed
@@ -449,7 +590,7 @@ final class ProfileStore {
             do {
                 try await update(profile)
             } catch {
-                NSLog("自动更新配置“\(profile.name)”失败：\(error)")
+                NSLog("自动更新配置“\(profile.name)”失败：\(Self.sanitizedLogMessage(for: error))")
             }
         }
     }
@@ -468,28 +609,199 @@ final class ProfileStore {
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(subscriptions).write(to: ProfileDirectory.metadataURL(for: coreType), options: .atomic)
+            try Self.writePrivateFile(encoder.encode(subscriptions), to: ProfileDirectory.metadataURL(for: coreType))
         } catch {
             NSLog("保存配置信息失败：\(error)")
         }
     }
 
+    /// 配置文件与订阅元数据可能含鉴权信息，仅允许当前用户读写（0600）
+    private static func writePrivateFile(_ data: Data, to url: URL) throws {
+        try data.write(to: url, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    /// 避免 NSError userInfo 中的 NSURLErrorFailingURLStringErrorKey 把带 token 的订阅链接写入日志
+    private static func sanitizedLogMessage(for error: Error) -> String {
+        if error is ProfileError || error is ConfigValidationError || error is CoreConfigError || error is CoreError {
+            return error.localizedDescription
+        }
+        let nsError = error as NSError
+        return "\(nsError.domain) (\(nsError.code)): \(error.localizedDescription)"
+    }
+
     /// 按当前内核对应的 UA 请求，使订阅服务返回对应格式的配置；同时返回订阅建议的更新间隔（小时）
-    private static func download(_ url: URL, userAgent: String) async throws -> (Data, Int?) {
-        var request = URLRequest(url: url, timeoutInterval: 30)
+    @concurrent
+    private nonisolated static func download(_ url: URL, userAgent: String) async throws -> (Data, Int?) {
+        let validatedURL = try SubscriptionURLValidator.validate(url)
+
+        var request = URLRequest(url: validatedURL, timeoutInterval: 30)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw ProfileError.badStatus(http.statusCode)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
+
+        let delegate = SubscriptionDownloadDelegate()
+        let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+
+        let task = session.dataTask(with: request)
+        return try await delegate.start(task: task)
+    }
+}
+
+private nonisolated final class SubscriptionDownloadDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private static let maxBytes = 16 * 1024 * 1024
+    private static let maxRedirects = 5
+
+    private struct State {
+        var buffer = Data()
+        var interval: Int?
+        var redirectCount = 0
+        var failure: Error?
+        var continuation: CheckedContinuation<(Data, Int?), Error>?
+        var isCompleted = false
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func start(task: URLSessionDataTask) async throws -> (Data, Int?) {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let immediateResult: Result<(Data, Int?), Error>? = state.withLock { state in
+                    if state.isCompleted {
+                        if let failure = state.failure {
+                            return .failure(failure)
+                        }
+                        let data = state.buffer
+                        state.buffer = Data()
+                        return .success((data, state.interval))
+                    }
+                    state.continuation = continuation
+                    return nil
+                }
+                if let immediateResult {
+                    continuation.resume(with: immediateResult)
+                } else {
+                    task.resume()
+                }
+            }
+        } onCancel: {
+            task.cancel()
         }
-        let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "profile-update-interval")
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        let allowedRequest: URLRequest? = state.withLock { state in
+            state.redirectCount += 1
+            if state.redirectCount > Self.maxRedirects {
+                state.failure = ProfileError.tooManyRedirects
+                return nil
+            }
+            guard let nextURL = request.url else {
+                state.failure = ProfileError.unsafeRedirect
+                return nil
+            }
+            do {
+                try SubscriptionURLValidator.validate(nextURL)
+            } catch {
+                state.failure = ProfileError.unsafeRedirect
+                return nil
+            }
+            return request
+        }
+        if let allowedRequest {
+            completionHandler(allowedRequest)
+        } else {
+            completionHandler(nil)
+            task.cancel()
+        }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        let disposition: URLSession.ResponseDisposition = state.withLock { state in
+            if let http = response as? HTTPURLResponse {
+                guard (200..<300).contains(http.statusCode) else {
+                    state.failure = ProfileError.badStatus(http.statusCode)
+                    return .cancel
+                }
+                if http.expectedContentLength > Int64(Self.maxBytes) {
+                    state.failure = ProfileError.responseTooLarge
+                    return .cancel
+                }
+                state.interval = Self.parseInterval(from: http)
+            }
+            if response.expectedContentLength > Int64(Self.maxBytes) {
+                state.failure = ProfileError.responseTooLarge
+                return .cancel
+            }
+            return .allow
+        }
+        completionHandler(disposition)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let shouldCancel: Bool = state.withLock { state in
+            guard state.failure == nil else { return true }
+            if state.buffer.count + data.count > Self.maxBytes {
+                state.failure = ProfileError.responseTooLarge
+                state.buffer = Data()
+                return true
+            }
+            state.buffer.append(data)
+            return false
+        }
+        if shouldCancel {
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let completion: (CheckedContinuation<(Data, Int?), Error>, Result<(Data, Int?), Error>)? = state.withLock { state in
+            guard !state.isCompleted else { return nil }
+            state.isCompleted = true
+            if state.failure == nil, let error {
+                state.failure = error
+            }
+            guard let continuation = state.continuation else { return nil }
+            state.continuation = nil
+            let result: Result<(Data, Int?), Error> = if let failure = state.failure {
+                .failure(failure)
+            } else {
+                .success((state.buffer, state.interval))
+            }
+            state.buffer = Data()
+            return (continuation, result)
+        }
+        if let completion {
+            completion.0.resume(with: completion.1)
+        }
+    }
+
+    private static func parseInterval(from response: HTTPURLResponse) -> Int? {
+        let header = response.value(forHTTPHeaderField: "profile-update-interval")
         guard let hours = header.flatMap({ Double($0.trimmingCharacters(in: .whitespaces)) }),
               hours.isFinite,
               hours > 0
         else {
-            return (data, nil)
+            return nil
         }
-        return (data, max(1, Int(min(hours, 8760).rounded())))
+        return max(1, Int(min(hours, 8760).rounded())))
     }
 }

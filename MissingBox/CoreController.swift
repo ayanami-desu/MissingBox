@@ -93,7 +93,10 @@ nonisolated struct CoreController {
     /// 优先通过运行中的本地代理下载，失败时回退直连
     @concurrent
     func downloadSingBoxDashboard(from urlString: String, to destination: URL, proxyPorts: ProxyPorts?) async throws {
-        guard let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased()) else {
+        let url: URL
+        do {
+            url = try SubscriptionURLValidator.validate(urlString)
+        } catch {
             throw CoreControllerError.invalidDashboardURL
         }
 

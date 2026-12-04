@@ -227,7 +227,12 @@ nonisolated struct SingBoxConfig {
         if (dashboard["update_interval"] as? String)?.isEmpty ?? true {
             dashboard["update_interval"] = "1d"
         }
-        let downloadURL = (dashboard["download_url"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? Self.defaultDashboardURL
+        let rawDownloadURL = dashboard["download_url"] as? String
+        let validDownloadURL = rawDownloadURL.flatMap { try? SubscriptionURLValidator.validate($0).absoluteString }
+        let downloadURL = validDownloadURL ?? Self.defaultDashboardURL
+        if let rawDownloadURL, !rawDownloadURL.isEmpty, validDownloadURL == nil {
+            dashboard["download_url"] = Self.defaultDashboardURL
+        }
         service["dashboard"] = dashboard
 
         if let existingIndex {
